@@ -79,7 +79,7 @@ npm run smoke    # every lib/db.ts function once, in-memory PGlite
 Browser tests: Playwright from `~/Documents/threshold-agents/node_modules`, at 375px,
 fresh context each run (that is a brand-new phone). Kill servers by port.
 
-Not deployed yet — no GitHub remote, no Vercel project. Vladimir decides when.
+Live: https://effective-log.vercel.app (Vercel, auto-deploys from GitHub vladimirbrusov83-hub/EffectiveLog, private). Deploy = commit + push.
 
 ---
 
