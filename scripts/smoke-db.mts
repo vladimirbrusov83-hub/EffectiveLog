@@ -1,0 +1,89 @@
+/**
+ * Runs every write and read in lib/db.ts once, against an in-memory PGlite —
+ * the same Postgres the phone runs. Catches a query that Neon accepted and
+ * PGlite does not, before a person finds it mid-workout.
+ *
+ *   npm run smoke
+ */
+import * as db from "../lib/db.ts";
+import { getDb } from "../lib/pg.ts";
+
+const t0 = Date.now();
+await getDb();
+console.log(`opened + schema + seed in ${Date.now() - t0} ms`);
+
+const programs = await db.getPrograms();
+console.log(`programs ${programs.length}, exercises ${(await db.getExercises()).length}`);
+const day = programs[0].days[0];
+
+const sid = await db.startSession(day.id);
+let s = (await db.getSession(sid))!;
+const log = s.exercises[0];
+await db.updateSet(log.sets[0].id, { weight: 100, reps: 8, rir: 1, isCompleted: true, isWarmup: false, restPauseReps: 0 });
+await db.insertCompletedSet(log.id, { weight: 100, reps: 7, rir: 0, isWarmup: false, restPauseReps: 3 });
+await db.insertCompletedSet(log.id, { weight: 60, reps: 12, rir: 5, isWarmup: false, restPauseReps: 0 });
+await db.saveExerciseLogNotes(log.id, "felt good");
+await db.setExerciseLogDone(log.id, true);
+const logId2 = await db.addExerciseToSession(sid, null, "Odd Lift", "Biceps");
+await db.removeExerciseLog(logId2);
+await db.saveSessionNotes(sid, "session note");
+const prs = await db.finishSession(sid);
+console.log(`finished, PRs: ${prs.map((p) => `${p.exerciseName} ${p.weight}x${p.reps} @${p.achievedAt}`).join(", ")}`);
+
+s = (await db.getSession(sid))!;
+console.log(`session startedAt ${s.startedAt} finishedAt ${s.finishedAt} dur ${s.durationSeconds}`);
+console.log("previous", (await db.getPreviousSession(s))?.id ?? null);
+console.log("active", (await db.getActiveSession())?.id ?? null);
+console.log("finished", (await db.getFinishedSessions()).length);
+console.log("headline", await db.getHeadline(30));
+console.log("weekly", await db.getWeeklyTotals(12));
+console.log("weeklyMuscle", JSON.stringify(await db.getWeeklyMuscleTotals(4)));
+console.log("muscle", await db.getMuscleTotals(7));
+console.log("exercise", await db.getExerciseTotals(30));
+console.log("time", await db.getTrainingTime([7, 30, null]));
+console.log("prs", await db.getPersonalRecords());
+console.log("last", [...(await db.getLastSessionSets([log.name])).entries()]);
+const opts = await db.getLiftSessions(log.name);
+console.log("liftSessions", opts);
+console.log("inSession", await db.getLiftSetsInSession(log.name, opts[0].sessionId));
+console.log("lastDayUse", await db.getLastDayUse(programs[0].id));
+console.log("recentUse", (await db.getProgramsByRecentUse()).map((p) => p.name));
+console.log("usage sample", Object.values(await db.getExerciseUsage()).filter((u) => u.sessions).length);
+
+const pid = await db.createProgram("Mine", "desc");
+await db.updateProgramMeta(pid, "Mine 2", "d2");
+const d1 = await db.addProgramDay(pid, "Day 1");
+const ex = (await db.getExercises())[0];
+await db.saveProgramDay(d1, "Day One", [{ exerciseId: ex.id, name: ex.name, muscleGroup: ex.muscleGroup, plannedSets: 3, plannedReps: 10 }]);
+const copy = await db.copyProgramDay(d1);
+await db.reorderProgramDays(pid, [copy!, d1]);
+await db.deleteProgramDay(copy!);
+await db.pinProgram(pid);
+await db.unpinProgram(pid);
+const dup = await db.duplicateProgram(pid);
+await db.reorderPrograms([dup!, pid]);
+await db.setProgramHidden(programs[0].id, true);
+await db.deleteOwnProgram(dup!);
+await db.deleteProgram(pid);
+console.log("programDay", (await db.getProgramDay(programs[0].days[1].id))?.day.name);
+
+const eid = await db.addExercise("Zercher Squat", "Quads", true);
+console.log("dup exercise refused:", (await db.addExercise("zercher squat", "Quads", true)) === null);
+await db.updateExercise(eid!, "Zercher Squat", "Glutes", true, "note");
+await db.saveExerciseNote(eid!, "n2");
+console.log("note", await db.getExerciseNote("zercher squat"));
+await db.deleteExercise(eid!);
+
+await db.updateSettings({ weightUnit: "lb", defaultRestSeconds: 120, trackRir: true });
+console.log("settings", await db.getSettings());
+await db.addBodyweight(80.5, "2026-10-01");
+await db.addBodyweight(81, "2026-10-01");
+const bw = await db.getBodyweight();
+console.log("bodyweight", bw);
+await db.deleteBodyweight(bw[0].id);
+const s2 = await db.startSession(null);
+const l2 = await db.addExerciseToSession(s2, null, "Curl", "Biceps");
+const s2full = (await db.getSession(s2))!;
+await db.deleteSet(s2full.exercises[0].sets[0].id);
+await db.deleteSession(s2);
+console.log("ok", l2.length === 36);
