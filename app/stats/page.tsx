@@ -249,7 +249,7 @@ function Inner() {
             <dt className="inline text-ink">Per session. </dt>
             <dd className="inline">
               {SESSION_ER_LOW}–{SESSION_ER_HIGH} effective reps per muscle, trained{" "}
-              {FREQUENCY_TARGET}× a week. From <em>Hypertrophy Training — Principles That Work</em>.
+              {FREQUENCY_TARGET}× a week.
             </dd>
           </div>
         </dl>

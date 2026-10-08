@@ -80,8 +80,7 @@ The rule is written twice, once in TypeScript for the screens and once in SQL fo
 
 ## Reference bands
 
-The bars are coloured against bands from *Hypertrophy Training — Principles That Work*
-(2026 edition):
+The bars are coloured against these bands:
 
 | What | Band |
 |---|---|

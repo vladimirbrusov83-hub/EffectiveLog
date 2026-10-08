@@ -25,9 +25,8 @@ export default function AboutPage() {
           It records and counts. It never suggests a weight.
         </p>
         <p className="mt-2 text-sm leading-relaxed text-ink-dim">
-          The reference bands (5 hard sets a week as the floor, 10–16 as the productive range,
-          20–40 effective reps per muscle per session) come from{" "}
-          <em>Hypertrophy Training — Principles That Work</em>, 2026 edition.
+          The reference bands are 5 hard sets a week as the floor, 10–16 as the productive range,
+          and 20–40 effective reps per muscle per session.
         </p>
       </Panel>
 

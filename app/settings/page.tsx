@@ -67,9 +67,8 @@ export default function MorePage() {
           change. Log each set with its RIR, and Today and Stats show whether every muscle
           gets enough hard sets, whether those sets are close enough to failure, and how
           your strength is trending. Use that to adjust volume, intensity and frequency.
-          The reference bands (5 hard sets a week as the floor, 10–16 as the productive
-          range, 20–40 effective reps per muscle per session, each muscle twice a week)
-          come from <em>Hypertrophy Training — Principles That Work</em>, 2026 edition. A
+          The reference bands are 5 hard sets a week as the floor, 10–16 as the productive
+          range, 20–40 effective reps per muscle per session, and each muscle twice a week. A
           hard set is a working set at 3 RIR or less.
         </p>
       </Panel>
