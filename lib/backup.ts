@@ -9,7 +9,7 @@
  * name, so a file from an older version restores into a newer one: a column
  * the file does not have takes its default.
  */
-import { getDb } from "./pg";
+import { flush, getDb } from "./pg";
 import { SCHEMA_VERSION } from "./schema";
 
 export const BACKUP_APP = "effective-log";
@@ -128,6 +128,7 @@ export async function restoreBackup(b: Backup): Promise<void> {
     // The settings row must exist whatever the file held.
     await tx.query("INSERT INTO settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING");
   });
+  await flush();
 }
 
 /* ------------------------------------------------- when the last backup was */

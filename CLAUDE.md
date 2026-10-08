@@ -44,7 +44,8 @@ the parser. Dates stay `YYYY-MM-DD`.
 
 ### Backup (`lib/backup.ts`, `/backup`)
 One JSON file, every row of every table (`app: "effective-log"`). Export uses the share
-sheet (`navigator.share` with a File) where available, download otherwise; stores
+sheet (`navigator.share` with a File, **prepared before the tap** — iOS drops the gesture
+across an await and throws NotAllowedError) where available, download otherwise; stores
 `meta.last_backup`. Restore **replaces everything** in one transaction, after a summary
 dialog; columns matched by name via `json_populate_recordset`, so older files restore
 into newer schemas. Today nudges after 7 days without a backup once a workout exists.
@@ -61,6 +62,10 @@ version — Reload" and only reloads on that tap (never mid-set).
   "instantiateWasm is not a function" (PGlite 0.5.8, Next 15.5.23). `dev` and `build`
   both run webpack.
 - Static export: no `cookies()`, no server actions, no dynamic `[id]` folders.
+- **Offline needs `npm run build`** (it runs build-sw.mjs). A host running plain `next build`
+  ships sw.js with an empty PRECACHE: no error, just not offline. After deploying, check
+  the served `/sw.js` lists files. Also https only: `crypto.randomUUID`, the service
+  worker, Web Locks and persistent storage all need a secure context (localhost counts).
 - Dev server is port **3412** so it never shares localhost storage with IronLogWeb.
 
 ### Commands

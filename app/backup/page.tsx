@@ -5,7 +5,7 @@ import {
   type Backup, type BackupSummary, backupFileName, exportBackup, markBackedUp, parseBackup,
   restoreBackup, summarize,
 } from "@/lib/backup";
-import { go, refresh } from "@/lib/live";
+import { go, refresh, useLive } from "@/lib/live";
 import { Button, Header, Page, Panel } from "@/components/ui";
 import { BackupAge } from "@/components/backup";
 
@@ -20,44 +20,52 @@ export default function BackupPage() {
   const [pending, setPending] = useState<{ backup: Backup; summary: BackupSummary } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  async function doExport() {
-    setBusy(true);
+  // The file is built ahead of the tap. iOS only opens the share sheet straight
+  // from a tap; awaiting the export first loses the gesture and share() throws
+  // NotAllowedError. Rebuilt after every refresh(), so it is always current.
+  const prepared = useLive(async () => {
+    const name = backupFileName();
+    const json = JSON.stringify(await exportBackup());
+    return { name, json, file: new File([json], name, { type: "application/json" }) };
+  });
+  const [retry, setRetry] = useState(false);
+
+  async function saved(name: string) {
+    await markBackedUp();
+    refresh();
+    setRetry(false);
+    setMessage({ ok: true, text: `Saved ${name}. Keep it somewhere other than this phone.` });
+  }
+
+  function download(name: string, json: string) {
+    const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+
+  function doExport() {
+    if (!prepared) return;
+    const { name, json, file } = prepared;
     setMessage(null);
-    try {
-      const backup = await exportBackup();
-      const name = backupFileName();
-      const blob = new Blob([JSON.stringify(backup)], { type: "application/json" });
-      const file = new File([blob], name, { type: "application/json" });
-      let saved = false;
-      if (navigator.canShare?.({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file], title: name });
-          saved = true;
-        } catch (err) {
-          // Closing the share sheet is not an error — just nothing saved.
-          if ((err as Error)?.name !== "AbortError") throw err;
-        }
-      } else {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 10_000);
-        saved = true;
-      }
-      if (saved) {
-        await markBackedUp();
-        refresh();
-        setMessage({ ok: true, text: `Saved ${name}. Keep it somewhere other than this phone.` });
-      }
-    } catch (err) {
-      setMessage({ ok: false, text: `Export failed: ${(err as Error)?.message ?? err}` });
-    } finally {
-      setBusy(false);
+    if (navigator.canShare?.({ files: [file] })) {
+      // Nothing awaited before this call — see `prepared`.
+      navigator.share({ files: [file], title: name }).then(
+        () => saved(name),
+        (err: Error) => {
+          if (err?.name === "AbortError") return; // closed the sheet: nothing saved
+          if (err?.name === "NotAllowedError") { setRetry(true); return; }
+          setMessage({ ok: false, text: `Export failed: ${err?.message ?? err}` });
+        },
+      );
+      return;
     }
+    download(name, json);
+    void saved(name);
   }
 
   async function pick(file: File | undefined) {
@@ -98,8 +106,8 @@ export default function BackupPage() {
           file is how you keep your history safe, move it to a new phone, or bring it into the
           home-screen app from a browser tab.
         </p>
-        <Button variant="primary" className="mt-4 w-full" disabled={busy} onClick={doExport}>
-          Export backup
+        <Button variant="primary" className="mt-4 w-full" disabled={busy || !prepared} onClick={doExport}>
+          {retry ? "Tap again to save" : "Export backup"}
         </Button>
         <p className="mt-2 text-[11px] text-ink-faint">
           One file with every workout, set, program, exercise and bodyweight entry. On iPhone,

@@ -70,6 +70,15 @@ export function getDb(): Promise<PGlite> {
   return ready;
 }
 
+/**
+ * Writes everything to IndexedDB now. Single queries are flushed by PGlite
+ * itself; after a big transaction (a restore) a reload a moment later lost the
+ * lot in testing, so those wait for this before saying they are done.
+ */
+export async function flush(): Promise<void> {
+  if (ready) await (await ready).syncToFs();
+}
+
 /** Throws the database away and opens it again — used after a restore. */
 export async function closeDb(): Promise<void> {
   const db = ready ? await ready.catch(() => undefined) : undefined;
@@ -108,11 +117,14 @@ export const sql: Sql = Object.assign(
     query: (text: string, params: unknown[] = []) => new Query(text, params).run(),
     transaction: async (queries: Query[]) => {
       const db = await getDb();
-      return db.transaction(async (tx) => {
-        const out: Rows[] = [];
-        for (const q of queries) out.push((await tx.query(q.text, q.params)).rows as Rows);
-        return out;
+      const out = await db.transaction(async (tx) => {
+        const rows: Rows[] = [];
+        for (const q of queries) rows.push((await tx.query(q.text, q.params)).rows as Rows);
+        return rows;
       });
+      // Make sure it is in IndexedDB before anyone moves on — see flush().
+      await db.syncToFs();
+      return out;
     },
   },
 );
