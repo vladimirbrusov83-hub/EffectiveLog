@@ -243,9 +243,14 @@ last workout's note on the left, today's on the right, each tap-to-open for the 
 - `logSet` is the only way a set is written. It sends weight, reps, RIR and `isCompleted`
   in **one** call, so nothing lands half-saved. `saveSet`/`appendSet`/`db.addSet` were
   deleted when the inline grid went; do not bring back a two-write path.
-- A program day still lays its planned sets out as empty rows. The sheet **fills the next
-  empty row** (`fillId`) before appending, so the plan is consumed instead of sitting
-  blank beside what happened. `finishSession` still sweeps any left over.
+- A program day still lays its planned sets out as empty rows. A new set **fills the next
+  empty row** before appending, so the plan is consumed instead of sitting blank beside
+  what happened. `finishSession` still sweeps any left over. **The row is picked in the
+  database at save time (`db.logNewSet`), never from the screen's `fillId`**: the screen
+  reloads a moment after a save, and two quick sets sent the same stale row id, so the
+  second overwrote the first (found in the 4-week test, Oct 2026).
+- Calendar dates (bodyweight) use `localDate()` from `lib/types.ts`, never
+  `toISOString().slice(0, 10)` — that is UTC and already tomorrow on a US evening.
 - Every action calls `refresh()`, which reloads every mounted `useLive` — both gym screens
   included.
 - Logging a set leaves you on the lift. There is no jump to the next exercise, by choice.
