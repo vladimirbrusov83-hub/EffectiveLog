@@ -5,6 +5,7 @@ import { getExercises, getPrograms, getSettings } from "@/lib/db";
 import { Header, Page, Panel } from "@/components/ui";
 import { Loading } from "@/components/loading";
 import { BackupAge } from "@/components/backup";
+import { ShareApp } from "@/components/share-app";
 import { EFFECTIVE_REP_THRESHOLD, MAX_COUNTED_RIR } from "@/lib/effective-reps";
 import { useLive } from "@/lib/live";
 
@@ -16,6 +17,8 @@ export default function MorePage() {
   return (
     <Page>
       <Header title="More" />
+
+      <ShareApp className="rise mb-3" />
 
       {/* Places, one row each. The preferences are behind the Settings row. */}
       <nav className="rise mb-5 space-y-2">

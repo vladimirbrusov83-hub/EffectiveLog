@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Header, Page, Panel } from "@/components/ui";
+import { ShareApp } from "@/components/share-app";
 
 export default function AboutPage() {
   return (
@@ -49,6 +50,8 @@ export default function AboutPage() {
           Questions? <Link href="/contact" className="text-accent underline">Contact</Link>.
         </p>
       </Panel>
+
+      <ShareApp className="mt-3" />
 
       <p className="mt-5 text-center text-[11px] text-ink-faint">
         Effective Log · © 2026 Vladimir Brusov · CC BY-NC 4.0

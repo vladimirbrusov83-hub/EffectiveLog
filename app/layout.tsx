@@ -27,6 +27,23 @@ export const metadata: Metadata = {
   description:
     "A private strength training log that counts effective reps. Your data stays on your phone.",
   authors: [{ name: "Vladimir Brusov" }],
+  // The preview a shared link shows (iMessage, WhatsApp, Slack…). The picture
+  // is public/og.png, drawn from scripts/og/og.html.
+  metadataBase: new URL("https://effective-log.vercel.app"),
+  openGraph: {
+    type: "website",
+    url: "/",
+    siteName: "Effective Log",
+    title: "Effective Log — count the reps that build muscle",
+    description: "A free strength training log. No account — your data stays on your phone.",
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Effective Log" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Effective Log — count the reps that build muscle",
+    description: "A free strength training log. No account — your data stays on your phone.",
+    images: ["/og.png"],
+  },
   // Home-screen app on iPhone: full screen, no Safari bars. The status bar is
   // translucent, so the page runs up under it — see `.status-bar-shade`.
   appleWebApp: { capable: true, title: "Effective Log", statusBarStyle: "black-translucent" },
