@@ -11,7 +11,7 @@
  * never again: a person who deletes "Pec Deck" should not see it come back.
  */
 import type { PGlite, Transaction } from "@electric-sql/pglite";
-import { EXERCISES, PROGRAMS } from "./seed";
+import { EXERCISES, PROGRAMS, SECONDARY_MUSCLES } from "./seed";
 
 export const SCHEMA = `
 -- Effective Log schema. Runs inside the browser every time the app opens
@@ -146,6 +146,14 @@ CREATE TABLE IF NOT EXISTS exercise_logs (
 -- on the session list turns green. Added after the table existed, hence ALTER.
 ALTER TABLE exercise_logs ADD COLUMN IF NOT EXISTS is_done boolean NOT NULL DEFAULT false;
 
+-- "Also works ½": muscles a lift trains besides its main one. Each set counts
+-- as half a set (and half its effective reps) for every muscle listed here.
+-- Edited on the library row and snapshotted, like muscle_group, into program
+-- rows and logged lifts so history keeps its credit if the library row goes.
+ALTER TABLE exercises         ADD COLUMN IF NOT EXISTS secondary_muscles text[] NOT NULL DEFAULT '{}';
+ALTER TABLE planned_exercises ADD COLUMN IF NOT EXISTS secondary_muscles text[] NOT NULL DEFAULT '{}';
+ALTER TABLE exercise_logs     ADD COLUMN IF NOT EXISTS secondary_muscles text[] NOT NULL DEFAULT '{}';
+
 CREATE INDEX IF NOT EXISTS exercise_logs_session_idx ON exercise_logs (session_id, position);
 CREATE INDEX IF NOT EXISTS exercise_logs_name_idx ON exercise_logs (lower(name));
 
@@ -201,7 +209,7 @@ CREATE TABLE IF NOT EXISTS meta (
 `;
 
 /** Bumped whenever SCHEMA gains something; stored in meta for the backup file. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export async function applySchema(db: PGlite): Promise<void> {
   await db.exec(SCHEMA);
@@ -210,6 +218,13 @@ export async function applySchema(db: PGlite): Promise<void> {
     await db.transaction(async (tx) => {
       await seed(tx);
       await tx.query("INSERT INTO meta (key, value) VALUES ('seeded', now()::text)");
+    });
+  }
+  const helpers = await db.query("SELECT 1 FROM meta WHERE key = 'secondaries_v1'");
+  if (helpers.rows.length === 0) {
+    await db.transaction(async (tx) => {
+      await fillSecondaries(tx);
+      await tx.query("INSERT INTO meta (key, value) VALUES ('secondaries_v1', now()::text)");
     });
   }
   await db.query(
@@ -253,4 +268,29 @@ async function seed(tx: Transaction): Promise<void> {
       }
     }
   }
+}
+
+/**
+ * Gives the preset lifts their "Also works ½" muscles, once per phone (flag
+ * `meta.secondaries_v1`). Phones that installed before the column existed get
+ * it here too, since `seed` never runs again — and that includes their logged
+ * history, so past bench sets start crediting triceps. Only rows still empty
+ * are touched, and the flag keeps it from running twice: a helper someone
+ * cleared stays cleared. A secondary equal to the row's own main muscle is
+ * dropped (the counting ignores it anyway).
+ */
+async function fillSecondaries(tx: Transaction): Promise<void> {
+  const map = JSON.stringify(
+    Object.entries(SECONDARY_MUSCLES).map(([name, sec]) => ({ name, sec })),
+  );
+  const fill = (table: string, match: string) => tx.query(
+    `UPDATE ${table} t
+        SET secondary_muscles = ARRAY(SELECT x FROM unnest(m.sec) AS x WHERE x <> t.muscle_group)
+       FROM json_to_recordset($1::json) AS m(name text, sec text[])
+      WHERE ${match} AND t.secondary_muscles = '{}'`,
+    [map],
+  );
+  await fill("exercises", "lower(t.name) = lower(m.name) AND t.is_preset");
+  await fill("planned_exercises", "lower(t.name) = lower(m.name)");
+  await fill("exercise_logs", "lower(t.name) = lower(m.name)");
 }

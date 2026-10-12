@@ -26,6 +26,35 @@ export const EXERCISES: [string, string, boolean][] = [
   ["Russian Twist", "Core", false],
 ];
 
+// "Also works ½" for the presets: clear synergists only, each credited half a
+// set per set. Isolation lifts have none. Written by lib/schema.ts
+// (fillSecondaries), not by the EXERCISES insert, so phones seeded before this
+// existed get it too.
+export const SECONDARY_MUSCLES: Record<string, string[]> = {
+  "Bench Press": ["Triceps", "Front delts"],
+  "Incline Bench Press": ["Front delts", "Triceps"],
+  "Incline Dumbbell Press": ["Front delts", "Triceps"],
+  "Push Up": ["Triceps", "Front delts"],
+  "Deadlift": ["Glutes", "Hamstrings"],
+  "Barbell Row": ["Biceps", "Rear delts"],
+  "Pull Up": ["Biceps"],
+  "Chin Up": ["Biceps"],
+  "Lat Pulldown": ["Biceps"],
+  "Cable Row": ["Biceps", "Rear delts"],
+  "Dumbbell Row": ["Biceps", "Rear delts"],
+  "Face Pull": ["Rear delts"],
+  "Squat": ["Glutes"],
+  "Front Squat": ["Glutes"],
+  "Leg Press": ["Glutes"],
+  "Romanian Deadlift": ["Glutes"],
+  "Bulgarian Split Squat": ["Quads"],
+  "Overhead Press": ["Triceps", "Side delts"],
+  "Dumbbell Shoulder Press": ["Triceps", "Side delts"],
+  "Arnold Press": ["Triceps", "Side delts"],
+  "Dips": ["Chest", "Front delts"],
+  "Close Grip Bench Press": ["Chest", "Front delts"],
+};
+
 // [exercise name, sets, reps]
 export const PROGRAMS: { name: string; description: string; days: [string, [string, number, number][]][] }[] = [
   {

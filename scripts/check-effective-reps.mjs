@@ -13,7 +13,9 @@
  *   npm run check
  */
 import { PGlite } from "@electric-sql/pglite";
-import { effectiveReps, effectiveRepsSQL } from "../lib/effective-reps.ts";
+import {
+  countedSetSQL, effectiveReps, effectiveRepsByMuscle, effectiveRepsSQL, muscleCreditSQL,
+} from "../lib/effective-reps.ts";
 
 const set = (reps, rir, extra = {}) =>
   ({ reps, rir, isWarmup: false, isCompleted: true, ...extra });
@@ -77,6 +79,50 @@ for (const [s, want, label] of CASES) {
     const pg = row.score === null ? null : Number(row.score);
     report(pg === ts, `sql  ${String(pg).padStart(4)} (ts ${ts})  ${label}`);
   }
+}
+
+/* Per muscle, with "Also works ½": effectiveRepsByMuscle (log screens) against
+   muscleCreditSQL (stats). Bench with triceps + front delts, a helper repeated
+   and one equal to the main muscle (both must count once), and a fly with none. */
+{
+  const db = await PGlite.create();
+  await db.exec(`
+    CREATE TABLE exercise_logs (id int, muscle_group text, secondary_muscles text[]);
+    CREATE TABLE set_logs (exercise_log_id int, reps int, rir int, is_warmup bool,
+                           is_completed bool, rest_pause_reps int);`);
+  const lifts = [
+    { muscleGroup: "Chest", secondaryMuscles: ["Triceps", "Front delts"],
+      sets: [set(10, 1), set(10, 1), set(8, 0), set(10, 5), set(10, null)] },
+    { muscleGroup: "Triceps", secondaryMuscles: ["Chest", "Chest", "Triceps"],
+      sets: [set(12, 2), set(9, 1, { restPauseReps: 4 })] },
+    { muscleGroup: "Chest", secondaryMuscles: [], sets: [set(15, 3)] },
+  ];
+  for (const [i, l] of lifts.entries()) {
+    await db.query("INSERT INTO exercise_logs VALUES ($1, $2, $3)", [i, l.muscleGroup, l.secondaryMuscles]);
+    for (const s of l.sets) {
+      await db.query("INSERT INTO set_logs VALUES ($1, $2, $3, $4, $5, $6)",
+        [i, s.reps, s.rir, s.isWarmup, s.isCompleted, s.restPauseReps ?? 0]);
+    }
+  }
+  const pg = (await db.query(`
+    SELECT mc.credit_muscle AS muscle,
+           coalesce(sum(mc.credit * (${effectiveRepsSQL})), 0) AS er,
+           coalesce(sum(mc.credit) FILTER (WHERE ${countedSetSQL}), 0) AS working
+      FROM exercise_logs el JOIN set_logs sl ON sl.exercise_log_id = el.id
+     CROSS JOIN LATERAL ${muscleCreditSQL} AS mc
+     WHERE sl.is_completed GROUP BY 1`)).rows;
+  console.log();
+  for (const m of effectiveRepsByMuscle(lifts)) {
+    const row = pg.find((r) => r.muscle === m.muscleGroup);
+    const ok = row && Number(row.er) === m.effectiveReps && Number(row.working) === m.workingSets;
+    report(ok, `muscle ${m.muscleGroup}: ts ${m.effectiveReps} er / ${m.workingSets} sets, ` +
+      `sql ${row ? `${Number(row.er)} / ${Number(row.working)}` : "missing"}`);
+  }
+  report(pg.length === effectiveRepsByMuscle(lifts).length, `muscle rows: sql ${pg.length}`);
+  const bench = effectiveRepsByMuscle([lifts[0]]);
+  const tri = bench.find((m) => m.muscleGroup === "Triceps");
+  report(tri?.workingSets === 2 && tri?.effectiveReps === 6.5,
+    `bench 4 working sets → triceps ${tri?.workingSets} sets, ${tri?.effectiveReps} er (want 2, 6.5)`);
 }
 
 console.log(failures === 0 ? "\nall pass" : `\n${failures} failed`);

@@ -67,9 +67,31 @@ await db.deleteOwnProgram(dup!);
 await db.deleteProgram(pid);
 console.log("programDay", (await db.getProgramDay(programs[0].days[1].id))?.day.name);
 
-const eid = await db.addExercise("Zercher Squat", "Quads", true);
+// "Also works ½": 4 bench sets at 1 RIR → Chest 4 sets, Triceps and Front delts 2.
+{
+  const sid3 = await db.startSession(null);
+  const bench = (await db.getExercises()).find((e) => e.name === "Bench Press")!;
+  console.log("bench helpers", bench.secondaryMuscles);
+  const l3 = await db.addExerciseToSession(sid3, bench.id, bench.name, bench.muscleGroup);
+  const s3 = (await db.getSession(sid3))!;
+  console.log("log helpers", s3.exercises.find((e) => e.id === l3)!.secondaryMuscles);
+  await db.deleteSet(s3.exercises.find((e) => e.id === l3)!.sets[0].id);
+  for (let i = 0; i < 4; i++) await db.insertCompletedSet(l3, { weight: 100, reps: 10, rir: 1, isWarmup: false, restPauseReps: 0 });
+  const before = await db.getHeadline(30);
+  await db.finishSession(sid3);
+  const totals = await db.getMuscleTotals(7);
+  const pick = (m: string) => totals.find((t) => t.muscleGroup === m);
+  console.log("bench credit", ["Chest", "Triceps", "Front delts"].map((m) => `${m} ${pick(m)?.workingSets} sets ${pick(m)?.effectiveReps} er`).join(" · "));
+  const wk = await db.getWeeklyMuscleTotals(1);
+  console.log("weekly primary er", wk.rows.filter((r) => r.isPrimary).reduce((n, r) => n + r.effectiveReps, 0),
+    "all rows er", wk.rows.reduce((n, r) => n + r.effectiveReps, 0), "headline before", JSON.stringify(before));
+  await db.deleteSession(sid3);
+}
+
+const eid = await db.addExercise("Zercher Squat", "Quads", true, "", ["Glutes"]);
 console.log("dup exercise refused:", (await db.addExercise("zercher squat", "Quads", true)) === null);
-await db.updateExercise(eid!, "Zercher Squat", "Glutes", true, "note");
+await db.updateExercise(eid!, "Zercher Squat", "Glutes", true, "note", ["Quads", "Hamstrings"]);
+console.log("zercher", (await db.getExercises()).find((e) => e.id === eid)?.secondaryMuscles);
 await db.saveExerciseNote(eid!, "n2");
 console.log("note", await db.getExerciseNote("zercher squat"));
 await db.deleteExercise(eid!);

@@ -129,6 +129,11 @@ only describe what you did. They never become a suggested load.
 - 45 exercises across 13 muscle groups: Chest, Back, Front, Side and Rear delts, Biceps,
   Triceps, Quads, Hamstrings, Glutes, Calves, Core, Other. Add your own; near-duplicate
   names are caught.
+- **Also works ½.** A lift can list helper muscles (bench press: triceps, front delts).
+  Each set counts as a full set for the main muscle and half a set, with half its
+  effective reps, for each helper. The built-in compound lifts come with helpers filled
+  in; edit them, or set your own lifts' helpers, in the exercise library. Totals across
+  all muscles still count every set once.
 - kg or lb, default rest time, dark or light theme.
 
 **The app itself**
