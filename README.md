@@ -156,7 +156,9 @@ browser. There, the tab and the installed app share the same log.
 ## Your data: privacy, backup and restore
 
 Everything you log is stored in your browser's storage on that one device. Nothing is
-uploaded, and the author can't see it.
+uploaded, and the author can't see it. The one thing sent anywhere is an anonymous count of
+which screens get opened (Vercel Web Analytics: no cookies, page address only with the
+query string removed, nothing from the log).
 
 The trade-off: **if the phone is lost, or its website data is cleared, the log goes with
 it.** There is no copy on a server to fall back on. So:

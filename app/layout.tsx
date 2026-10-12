@@ -3,6 +3,7 @@ import { Barlow, Barlow_Condensed } from "next/font/google";
 import "./globals.css";
 import { Nav } from "@/components/nav";
 import { ServiceWorkerRegister } from "@/components/sw-register";
+import { Analytics } from "@/components/analytics";
 import { DbGate } from "@/components/db-gate";
 import { InstallGate } from "@/components/install-gate";
 import { FirstRun } from "@/components/first-run";
@@ -88,6 +89,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             home screen; zero height in a normal browser tab. */}
         <div aria-hidden className="status-bar-shade" />
         <ServiceWorkerRegister />
+        <Analytics />
       </body>
     </html>
   );

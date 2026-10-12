@@ -15,6 +15,10 @@ export default function AboutPage() {
           side: if the phone is lost or its site data is cleared, the log goes with it. That is
           what <Link href="/backup" className="text-accent underline">Backup</Link> is for.
         </p>
+        <p className="mt-2 text-sm leading-relaxed text-ink-dim">
+          The only thing sent anywhere is an anonymous count of which screens get opened (Vercel
+          Web Analytics: no cookies, no account, nothing from your log).
+        </p>
       </Panel>
 
       <Panel className="mt-3">
