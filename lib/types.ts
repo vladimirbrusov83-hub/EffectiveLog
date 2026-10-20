@@ -109,8 +109,8 @@ export type PersonalRecord = {
 export type BodyweightEntry = { id: string; date: string; weight: number };
 
 export const MUSCLE_GROUPS = [
-  "Chest", "Back", "Front delts", "Side delts", "Rear delts", "Biceps", "Triceps",
-  "Quads", "Hamstrings", "Glutes", "Calves", "Core", "Other",
+  "Chest", "Back", "Traps", "Spinal erectors", "Front delts", "Side delts", "Rear delts",
+  "Biceps", "Triceps", "Quads", "Hamstrings", "Glutes", "Calves", "Core", "Other",
 ] as const;
 
 /** Muscles a lift can list under "Also works ½": every group but its own main

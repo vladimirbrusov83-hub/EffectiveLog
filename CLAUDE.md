@@ -146,6 +146,7 @@ added in full. Still **one** working set, and RIR over 4 voids the whole thing.
 
 `MUSCLE_GROUPS` in `lib/types.ts`. Legs and Shoulders were split in September 2026 at
 Vladimir's request: Quads / Hamstrings / Glutes / Calves and Front / Side / Rear delts.
+Traps and Spinal erectors added October 2026 (list only — no preset lift uses them yet).
 One **main** muscle per lift, plus optional **"Also works ½"** helpers (see below). The
 group is a text snapshot in three tables (`exercises`, `planned_exercises`,
 `exercise_logs`), so renaming a group means updating all three, not just the list and the
