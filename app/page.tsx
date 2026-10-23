@@ -14,7 +14,9 @@ import { routes } from "@/lib/routes";
 import { BackupNudge } from "@/components/backup";
 import { SafariTabWarning } from "@/components/install-gate";
 import { effectiveRepsCoverage, totalEffectiveReps } from "@/lib/effective-reps";
-import { WEEKLY_SETS_HIGH, WEEKLY_SETS_LOW, weeklySetBand } from "@/lib/targets";
+import {
+  WEEKLY_SETS_HIGH, WEEKLY_SETS_LOW, sessionErBand, targetNote, weeklyErTarget, weeklySetBand,
+} from "@/lib/targets";
 import { formatDuration, sessionVolume } from "@/lib/types";
 
 /* IronLogWeb streamed this page around a cold Neon and painted a cached copy of
@@ -143,7 +145,9 @@ function HomeLive() {
                             {m.hardSets}
                           </span>
                           <span className="text-ink-faint"> hard sets · </span>
-                          <span className="text-accent">{m.effectiveReps}</span>
+                          <span className={`font-semibold ${BAND_COLOR[sessionErBand(
+                            m.effectiveReps, weeklyErTarget(m.muscleGroup, settings.muscleTargets),
+                          )]}`}>{m.effectiveReps}</span>
                           <span className="text-ink-faint"> eff reps</span>
                         </span>
                       </div>
@@ -156,7 +160,8 @@ function HomeLive() {
               </ul>
               <p className="mt-3 text-[11px] leading-snug text-ink-faint">
                 Green band is the productive range, {WEEKLY_SETS_LOW}–{WEEKLY_SETS_HIGH} hard sets a
-                week. The tick is the floor. A hard set finished within 3 reps of failure.
+                week. The tick is the floor. A hard set finished within 3 reps of failure. Eff reps
+                are coloured against {targetNote(settings.muscleTargets, "weekly")}.
               </p>
               <Link href="/stats" className="mt-2 inline-block text-xs text-accent">
                 Full breakdown on Stats →

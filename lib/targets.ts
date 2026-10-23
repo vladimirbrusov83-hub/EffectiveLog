@@ -37,13 +37,49 @@ export function weeklySetBand(sets: number): Band {
   return "above";
 }
 
-/** Where a session's effective reps for one muscle sit against 20–40. */
-export function sessionErBand(er: number): Band {
+/**
+ * Personal effective-rep targets, set per muscle on More → Targets. One number
+ * each, for a workout and for a week; null keeps the paper's default. A target
+ * T reads like the paper's 20–40: green from T up to 2×T, amber under it or
+ * past double, red under half.
+ */
+export type MuscleTargets = Record<string, { session: number | null; weekly: number | null }>;
+
+export type ErTarget = { low: number; high: number; custom: boolean };
+
+/** Per-week default when none is set: the per-session floor, twice a week. */
+export const WEEKLY_ER_LOW = SESSION_ER_LOW * FREQUENCY_TARGET;
+
+const range = (low: number, custom: boolean): ErTarget => ({ low, high: low * 2, custom });
+
+export function sessionErTarget(muscle: string, targets?: MuscleTargets): ErTarget {
+  const t = targets?.[muscle]?.session;
+  return t ? range(t, true) : { low: SESSION_ER_LOW, high: SESSION_ER_HIGH, custom: false };
+}
+
+export function weeklyErTarget(muscle: string, targets?: MuscleTargets): ErTarget {
+  const t = targets?.[muscle]?.weekly;
+  return t ? range(t, true) : range(WEEKLY_ER_LOW, false);
+}
+
+const DEFAULT_SESSION: ErTarget = { low: SESSION_ER_LOW, high: SESSION_ER_HIGH, custom: false };
+
+/** Where effective reps for one muscle sit against a target (default: 20–40 per session). */
+export function sessionErBand(er: number, t: ErTarget = DEFAULT_SESSION): Band {
   if (er <= 0) return "none";
-  if (er < SESSION_ER_LOW / 2) return "below";
-  if (er < SESSION_ER_LOW) return "low";
-  if (er <= SESSION_ER_HIGH) return "in";
+  if (er < t.low / 2) return "below";
+  if (er < t.low) return "low";
+  if (er <= t.high) return "in";
   return "above";
+}
+
+/** Short wording for the footnotes under the coloured numbers. */
+export function targetNote(targets: MuscleTargets | undefined, kind: "session" | "weekly"): string {
+  const any = Object.values(targets ?? {}).some((t) => t[kind]);
+  const def = kind === "session"
+    ? `${SESSION_ER_LOW}–${SESSION_ER_HIGH} per muscle per workout`
+    : `${WEEKLY_ER_LOW}–${WEEKLY_ER_LOW * 2} per muscle per week`;
+  return any ? `your targets (More → Targets), ${def} for the rest` : def;
 }
 
 export const BAND_LABEL: Record<Band, string> = {

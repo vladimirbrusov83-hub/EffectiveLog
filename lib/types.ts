@@ -1,4 +1,5 @@
 import { isCountedSet } from "./effective-reps";
+import type { MuscleTargets } from "./targets";
 
 export type WeightUnit = "kg" | "lb";
 
@@ -6,6 +7,9 @@ export type Settings = {
   weightUnit: WeightUnit;
   defaultRestSeconds: number;
   trackRir: boolean;
+  /** Personal effective-rep targets per muscle (More → Targets). Read-only here:
+   *  saved by saveMuscleTarget, not by the Settings form. */
+  muscleTargets: MuscleTargets;
 };
 
 export type Exercise = {
@@ -110,7 +114,7 @@ export type BodyweightEntry = { id: string; date: string; weight: number };
 
 export const MUSCLE_GROUPS = [
   "Chest", "Back", "Traps", "Spinal erectors", "Front delts", "Side delts", "Rear delts",
-  "Biceps", "Triceps", "Quads", "Hamstrings", "Glutes", "Calves", "Core", "Other",
+  "Biceps", "Triceps", "Quads", "Hamstrings", "Glutes", "Calves", "Core", "Obliques", "Other",
 ] as const;
 
 /** Muscles a lift can list under "Also works ½": every group but its own main

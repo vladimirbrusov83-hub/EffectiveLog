@@ -8,7 +8,7 @@ import { BAND_COLOR, Button, Header, Page, Panel, SectionTitle, Stat } from "@/c
 import {
   effectiveReps, effectiveRepsByMuscle, effectiveRepsCoverage, totalEffectiveReps,
 } from "@/lib/effective-reps";
-import { SESSION_ER_HIGH, SESSION_ER_LOW, sessionErBand } from "@/lib/targets";
+import { sessionErBand, sessionErTarget, targetNote } from "@/lib/targets";
 import { formatDuration, sessionVolume } from "@/lib/types";
 
 export default function SessionPage() {
@@ -62,7 +62,7 @@ function Inner() {
           <Panel>
             <ul className="space-y-2.5">
               {byMuscle.map((m) => {
-                const band = sessionErBand(m.effectiveReps);
+                const band = sessionErBand(m.effectiveReps, sessionErTarget(m.muscleGroup, settings.muscleTargets));
                 return (
                   <li key={m.muscleGroup}>
                     <div className="flex items-baseline justify-between text-sm">
@@ -86,7 +86,7 @@ function Inner() {
               })}
             </ul>
             <p className="mt-3 text-[11px] text-ink-faint">
-              Reference: {SESSION_ER_LOW}–{SESSION_ER_HIGH} effective reps per muscle per session.
+              Coloured against {targetNote(settings.muscleTargets, "session")}.
             </p>
           </Panel>
         </section>

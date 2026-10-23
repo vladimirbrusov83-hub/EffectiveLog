@@ -17,6 +17,7 @@ export const BACKUP_APP = "effective-log";
 /** Parents before children, which is the insert order. Delete runs in reverse. */
 const TABLES = [
   "settings",
+  "muscle_targets",
   "bodyweight_entries",
   "exercises",
   "programs",

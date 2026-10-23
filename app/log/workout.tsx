@@ -12,7 +12,7 @@ import { BAND_COLOR, BackLink, Button, inputClass } from "@/components/ui";
 import {
   MAX_RIR, effectiveRepsByMuscle, effectiveRepsCoverage, isCountedSet, totalEffectiveReps,
 } from "@/lib/effective-reps";
-import { SESSION_ER_HIGH, SESSION_ER_LOW, sessionErBand } from "@/lib/targets";
+import { sessionErBand, sessionErTarget } from "@/lib/targets";
 import { setVolume } from "@/lib/types";
 import type { Exercise, ExerciseLog, Session, Settings } from "@/lib/types";
 
@@ -80,13 +80,14 @@ export function Workout({ session, settings, library: initialLibrary }: Props) {
           {byMuscle.length > 0 && (
             <ul className="mt-2.5 flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
               {byMuscle.map((m) => {
-                const band = sessionErBand(m.effectiveReps);
+                const t = sessionErTarget(m.muscleGroup, settings.muscleTargets);
+                const band = sessionErBand(m.effectiveReps, t);
                 return (
                   <li
                     key={m.muscleGroup}
                     className="flex shrink-0 items-baseline gap-1.5 rounded-lg border border-line
                                bg-panel px-2 py-1 text-xs"
-                    title={`${SESSION_ER_LOW}–${SESSION_ER_HIGH} effective reps per muscle per session`}
+                    title={`Target ${t.low}–${t.high} effective reps this workout`}
                   >
                     <span className="text-ink-dim">{m.muscleGroup}</span>
                     <span className={`display tnum text-base font-semibold ${BAND_COLOR[band]}`}>

@@ -4,7 +4,9 @@ import * as db from "@/lib/db";
 import { go, refresh } from "@/lib/live";
 import { routes } from "@/lib/routes";
 import { MAX_RIR } from "@/lib/effective-reps";
-import { type Settings, type WeightUnit, localDate, secondaryOptions } from "@/lib/types";
+import {
+  MUSCLE_GROUPS, type Settings, type WeightUnit, localDate, secondaryOptions,
+} from "@/lib/types";
 
 /* These were server actions in IronLogWeb. Now they run on the phone, against
    the phone's own database, and end with `refresh()` (every screen reloads) and
@@ -288,7 +290,24 @@ export async function saveSettings(settings: Settings) {
       ? settings.weightUnit : "kg") as WeightUnit,
     defaultRestSeconds: Math.round(clampNumber(settings.defaultRestSeconds, 10, 600, 90)),
     trackRir: Boolean(settings.trackRir),
+    muscleTargets: settings.muscleTargets,
   });
+  refresh();
+}
+
+/** One muscle's personal targets. Blank, zero or junk = back to the default. */
+export async function setMuscleTarget(muscle: string, session: unknown, weekly: unknown) {
+  if (!(MUSCLE_GROUPS as readonly string[]).includes(muscle)) return;
+  const clean = (v: unknown) => {
+    const n = Math.round(Number(v));
+    return v === null || v === "" || !Number.isFinite(n) || n <= 0 ? null : Math.min(n, 2000);
+  };
+  await db.saveMuscleTarget(muscle, clean(session), clean(weekly));
+  refresh();
+}
+
+export async function resetMuscleTargets() {
+  await db.clearMuscleTargets();
   refresh();
 }
 

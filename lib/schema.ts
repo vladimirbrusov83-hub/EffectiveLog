@@ -202,6 +202,14 @@ CREATE TABLE IF NOT EXISTS personal_records (
 CREATE INDEX IF NOT EXISTS personal_records_name_idx
   ON personal_records (lower(exercise_name), achieved_at DESC);
 
+-- Personal effective-rep targets, one row per muscle that has one (More →
+-- Targets). NULL keeps the paper's default for that column.
+CREATE TABLE IF NOT EXISTS muscle_targets (
+  muscle     text PRIMARY KEY,
+  session_er int CHECK (session_er IS NULL OR session_er > 0),
+  weekly_er  int CHECK (weekly_er IS NULL OR weekly_er > 0)
+);
+
 CREATE TABLE IF NOT EXISTS meta (
   key   text PRIMARY KEY,
   value text NOT NULL
@@ -209,7 +217,7 @@ CREATE TABLE IF NOT EXISTS meta (
 `;
 
 /** Bumped whenever SCHEMA gains something; stored in meta for the backup file. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export async function applySchema(db: PGlite): Promise<void> {
   await db.exec(SCHEMA);

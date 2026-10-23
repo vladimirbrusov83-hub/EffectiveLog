@@ -13,7 +13,7 @@ import {
   EFFECTIVE_REP_THRESHOLD, MAX_COUNTED_RIR, MAX_RIR, effectiveReps,
   isCountedSet, totalEffectiveReps, type MuscleSlice,
 } from "@/lib/effective-reps";
-import { SESSION_ER_HIGH, SESSION_ER_LOW, sessionErBand } from "@/lib/targets";
+import { type MuscleTargets, sessionErBand, sessionErTarget, targetNote } from "@/lib/targets";
 import { setVolume } from "@/lib/types";
 import type { ExerciseNote, LastSession, LiftSessionOption } from "@/lib/db";
 import type { ExerciseLog, SetLog, Settings } from "@/lib/types";
@@ -138,9 +138,9 @@ export function ExerciseScreen({
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <div className="text-right">
-                {/* Coloured against 20–40 per muscle per session, like the ⋯ panel. */}
+                {/* Coloured against this muscle's per-workout target, like the ⋯ panel. */}
                 <div className={`display tnum text-4xl font-semibold leading-none ${
-                  BAND_COLOR[sessionErBand(headerTotal)]
+                  BAND_COLOR[sessionErBand(headerTotal, sessionErTarget(log.muscleGroup, settings.muscleTargets))]
                 }`}>
                   {headerTotal}
                 </div>
@@ -167,7 +167,10 @@ export function ExerciseScreen({
       <main className="mx-auto max-w-2xl px-4 pt-4" style={{ paddingBottom: "8.5rem" }}>
         {menu && (
           <div className="mb-3 rounded-2xl border border-line bg-panel p-3">
-            <MusclePanel byMuscle={byMuscle} previous={previous} current={log.muscleGroup} />
+            <MusclePanel
+              byMuscle={byMuscle} previous={previous} current={log.muscleGroup}
+              targets={settings.muscleTargets}
+            />
           </div>
         )}
 
@@ -427,8 +430,11 @@ export function ExerciseScreen({
  * 20–40 per session; they describe workouts, they never suggest a load.
  */
 function MusclePanel({
-  byMuscle, previous, current,
-}: { byMuscle: MuscleSlice[]; previous: PreviousWorkout | null; current: string }) {
+  byMuscle, previous, current, targets,
+}: {
+  byMuscle: MuscleSlice[]; previous: PreviousWorkout | null; current: string;
+  targets: MuscleTargets;
+}) {
   const [tab, setTab] = useState<"today" | "last">("today");
   const showing = tab === "last" && previous ? previous.byMuscle : byMuscle;
   const lastLabel = previous
@@ -458,7 +464,8 @@ function MusclePanel({
       ) : (
         <ul className="space-y-2.5">
           {showing.map((m) => {
-            const band = sessionErBand(m.effectiveReps);
+            const target = sessionErTarget(m.muscleGroup, targets);
+            const band = sessionErBand(m.effectiveReps, target);
             return (
               <li key={m.muscleGroup}>
                 <div className="flex items-baseline justify-between text-sm">
@@ -473,7 +480,7 @@ function MusclePanel({
                   </span>
                 </div>
                 <div className="mt-1">
-                  <SessionErBar er={m.effectiveReps} band={band} />
+                  <SessionErBar er={m.effectiveReps} band={band} target={target} />
                 </div>
               </li>
             );
@@ -481,7 +488,7 @@ function MusclePanel({
         </ul>
       )}
       <p className="mt-2.5 text-[11px] text-ink-faint">
-        Shaded: {SESSION_ER_LOW}–{SESSION_ER_HIGH} effective reps per muscle per session.
+        Shaded: {targetNote(targets, "session")}.
       </p>
     </div>
   );

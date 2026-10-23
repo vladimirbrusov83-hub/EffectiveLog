@@ -1,6 +1,6 @@
 import { sql } from "./pg";
 import { countedSetSQL, effectiveRepsSQL, muscleCreditSQL } from "./effective-reps";
-import { HARD_SET_MAX_RIR } from "./targets";
+import { HARD_SET_MAX_RIR, type MuscleTargets } from "./targets";
 import { MAX_DAY_COPIES, byMuscleThenName, estimated1RM } from "./types";
 import type {
   BodyweightEntry, Exercise, ExerciseLog, PersonalRecord, Program, ProgramDay,
@@ -19,14 +19,40 @@ export async function getSettings(): Promise<Settings> {
     weight_unit: WeightUnit; default_rest_seconds: number; track_rir: boolean;
   }[];
   const row = rows[0];
+  const muscleTargets = await getMuscleTargets();
   // A missing row means db:push has not run. Defaults keep every screen
   // rendering rather than throwing on the way in.
-  if (!row) return { weightUnit: "kg", defaultRestSeconds: 90, trackRir: true };
+  if (!row) return { weightUnit: "kg", defaultRestSeconds: 90, trackRir: true, muscleTargets };
   return {
     weightUnit: row.weight_unit,
     defaultRestSeconds: row.default_rest_seconds,
     trackRir: row.track_rir,
+    muscleTargets,
   };
+}
+
+export async function getMuscleTargets(): Promise<MuscleTargets> {
+  const rows = (await sql`SELECT muscle, session_er, weekly_er FROM muscle_targets`) as {
+    muscle: string; session_er: number | null; weekly_er: number | null;
+  }[];
+  return Object.fromEntries(rows.map((r) => [r.muscle, { session: r.session_er, weekly: r.weekly_er }]));
+}
+
+/** Both null removes the row, so the muscle goes back to the defaults. */
+export async function saveMuscleTarget(
+  muscle: string, session: number | null, weekly: number | null,
+): Promise<void> {
+  if (session === null && weekly === null) {
+    await sql`DELETE FROM muscle_targets WHERE muscle = ${muscle}`;
+    return;
+  }
+  await sql`
+    INSERT INTO muscle_targets (muscle, session_er, weekly_er) VALUES (${muscle}, ${session}, ${weekly})
+    ON CONFLICT (muscle) DO UPDATE SET session_er = excluded.session_er, weekly_er = excluded.weekly_er`;
+}
+
+export async function clearMuscleTargets(): Promise<void> {
+  await sql`DELETE FROM muscle_targets`;
 }
 
 export async function updateSettings(s: Settings): Promise<void> {

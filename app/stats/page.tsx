@@ -15,7 +15,7 @@ import {
 import { EFFECTIVE_REP_THRESHOLD, MAX_COUNTED_RIR } from "@/lib/effective-reps";
 import {
   FREQUENCY_TARGET, HARD_SET_MAX_RIR, SESSION_ER_HIGH, SESSION_ER_LOW, WEEKLY_SETS_FLOOR,
-  WEEKLY_SETS_HIGH, WEEKLY_SETS_LOW, weeklySetBand,
+  WEEKLY_SETS_HIGH, WEEKLY_SETS_LOW, sessionErBand, sessionErTarget, weeklyErTarget, weeklySetBand,
 } from "@/lib/targets";
 import { estimated1RM } from "@/lib/types";
 import { BodyweightPanel } from "./bodyweight";
@@ -135,12 +135,19 @@ function Inner() {
                     </div>
                     <div className="tnum mt-2 grid grid-cols-4 gap-1 text-center">
                       <Cell label="hard sets/wk" value={fmt(setsPerWeek)} tone={BAND_COLOR[band]} />
-                      <Cell label="eff reps/wk" value={fmt(m.effectiveReps / weeks)} tone="text-accent" />
+                      <Cell
+                        label="eff reps/wk"
+                        value={fmt(m.effectiveReps / weeks)}
+                        tone={BAND_COLOR[sessionErBand(
+                          m.effectiveReps / weeks, weeklyErTarget(m.muscleGroup, settings.muscleTargets),
+                        )]}
+                      />
                       <Cell
                         label="eff/session"
                         value={fmt(erPerSession)}
-                        tone={erPerSession >= SESSION_ER_LOW && erPerSession <= SESSION_ER_HIGH
-                          ? "text-good" : "text-ink"}
+                        tone={BAND_COLOR[sessionErBand(
+                          erPerSession, sessionErTarget(m.muscleGroup, settings.muscleTargets),
+                        )]}
                       />
                       <Cell
                         label="sessions/wk"
@@ -258,7 +265,8 @@ function Inner() {
             <dt className="inline text-ink">Per session. </dt>
             <dd className="inline">
               {SESSION_ER_LOW}–{SESSION_ER_HIGH} effective reps per muscle, trained{" "}
-              {FREQUENCY_TARGET}× a week.
+              {FREQUENCY_TARGET}× a week, unless you set your own numbers per muscle in{" "}
+              <Link href="/settings/targets" className="text-accent underline">More → Targets</Link>.
             </dd>
           </div>
         </dl>

@@ -33,6 +33,16 @@ export default function MorePage() {
           detail={`${programs.length} program${programs.length === 1 ? "" : "s"}`}
         />
         <MenuRow
+          href="/settings/targets"
+          title="Targets"
+          detail={(() => {
+            const n = Object.keys(settings.muscleTargets).length;
+            return n === 0
+              ? "Default effective reps · set your own per muscle"
+              : `Your own for ${n} muscle${n === 1 ? "" : "s"}`;
+          })()}
+        />
+        <MenuRow
           href="/settings/preferences"
           title="Settings"
           detail={`${settings.weightUnit} · rest ${settings.defaultRestSeconds / 60}m · theme`}
