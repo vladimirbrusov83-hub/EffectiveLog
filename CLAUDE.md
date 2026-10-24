@@ -31,6 +31,15 @@ Layout wraps everything in `InstallGate` → `DbGate` → `FirstRun`:
   storage. Nothing renders until the DB is open (~1–3 s cold, wasm compile).
 - **FirstRun**: welcome (kg/lb, what effective reps are) once; `meta.welcomed`.
 
+### Landing page (`public/welcome/index.html`, served at `/welcome/`)
+A plain static page (no React, no database): landing + an "Effective reps" explainer tab
+(`#learn`, `#learn-*`) in one file, screenshots beside it. `WELCOME_SCRIPT`
+(`lib/welcome.ts`, inline in `<head>`) sends a first visit to `/` there **only** when the
+app isn't installed (standalone), there's no `effectivelog.*` localStorage key and no
+`/pglite/effective-log` IndexedDB — so existing tab users never get bounced. Its app
+links go to `/?app`, which sets `effectivelog.entered`. Only `/` redirects; deep links
+don't. The page itself sends a standalone visit back to `/`.
+
 ### Rules for the schema — there is no migration step on other people's phones
 `lib/schema.ts` runs every open and must stay idempotent. **Only add**: new table, new
 column with a default (`ADD COLUMN IF NOT EXISTS`). Never rename, drop or reshape. Bump

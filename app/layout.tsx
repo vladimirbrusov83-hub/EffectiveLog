@@ -8,6 +8,7 @@ import { DbGate } from "@/components/db-gate";
 import { InstallGate } from "@/components/install-gate";
 import { FirstRun } from "@/components/first-run";
 import { THEME_COLOR, THEME_SCRIPT } from "@/lib/theme";
+import { WELCOME_SCRIPT } from "@/lib/welcome";
 
 const barlow = Barlow({
   subsets: ["latin"],
@@ -69,6 +70,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${barlow.variable} ${barlowCondensed.variable}`}
     >
       <head>
+        <script dangerouslySetInnerHTML={{ __html: WELCOME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>
