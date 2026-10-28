@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import {
-  getActiveSession, getFinishedSessions, getHeadline, getMuscleTotals,
+  getActiveSession, getFinishedSessions, getHeadline, getLastWeekHeadline, getMuscleTotals,
   getProgramsByRecentUse, getSettings,
 } from "@/lib/db";
 import {
@@ -43,11 +43,12 @@ function HomeLive() {
     getProgramsByRecentUse(),
     getFinishedSessions(3),
     getHeadline("week"),
+    getLastWeekHeadline(),
     getMuscleTotals("week"),
     getSettings(),
   ]));
   if (!data) return <div className="min-h-[60vh]" aria-busy />;
-  const [active, programs, recent, week, muscles, settings] = data;
+  const [active, programs, recent, week, lastWeek, muscles, settings] = data;
 
   // Ordered most-recently-trained first, so the card opens on the one being run.
   const hasProgram = programs.length > 0;
@@ -69,9 +70,18 @@ function HomeLive() {
       {/* Three numbers on one line, for the training week (since Monday). The week's detail lives in the drawer below
           and on Stats; this is only the glance. */}
       <section className="rise rise-1 mb-4 grid grid-cols-3 gap-2">
-        <Tile label="Eff reps · week" value={week.effectiveReps.toLocaleString("en-US")} accent />
+        <SplitTile
+          label="Eff reps"
+          now={week.effectiveReps.toLocaleString("en-US")}
+          last={lastWeek.effectiveReps.toLocaleString("en-US")}
+          accent
+        />
         <Tile label="Sessions" value={String(week.sessions)} />
-        <Tile label={`Volume · ${unit}`} value={Math.round(week.volume).toLocaleString("en-US")} />
+        <SplitTile
+          label={`Vol ${unit}`}
+          now={Math.round(week.volume).toLocaleString("en-US")}
+          last={compactVolume(lastWeek.volume)}
+        />
       </section>
 
       {/* ------------------------------------------------ the point of the page */}
@@ -243,6 +253,37 @@ function HomeLive() {
           )}
         </div>
       </details>
+    </div>
+  );
+}
+
+/** 55,733 → "55.7k" for last week: the full number under the diagonal ran into
+ *  it on a phone. This week stays in full (Vladimir, Oct 2026). */
+function compactVolume(v: number): string {
+  return v >= 10_000 ? `${(v / 1000).toFixed(1)}k` : Math.round(v).toLocaleString("en-US");
+}
+
+/** This week over last week: a diagonal cuts the box, this week top-left,
+ *  last week bottom-right (Vladimir, Oct 2026). */
+function SplitTile({ label, now, last, accent = false }: {
+  label: string; now: string; last: string; accent?: boolean;
+}) {
+  return (
+    <div className="relative min-h-[84px] overflow-hidden rounded-2xl border border-line bg-panel">
+      <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100"
+           preserveAspectRatio="none" aria-hidden>
+        <line x1="100" y1="26" x2="18" y2="100" stroke="var(--line-2)" strokeWidth="1.5"
+              vectorEffect="non-scaling-stroke" />
+      </svg>
+      <div className="absolute left-2.5 top-2.5">
+        <div className="eyebrow" style={{ fontSize: 9 }}>{label} · this wk</div>
+        <div className={`display tnum text-2xl font-semibold leading-none ${accent ? "text-accent" : ""}`}>{now}</div>
+      </div>
+      <div className="absolute bottom-2 right-2.5 text-right">
+        <div className="display tnum text-base font-semibold leading-none text-ink-dim">{last}</div>
+        <div className="eyebrow" style={{ fontSize: 9 }}>Last wk</div>
+      </div>
+      <span className="sr-only">{label}: {now} this week, {last} last week</span>
     </div>
   );
 }
