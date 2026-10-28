@@ -1028,7 +1028,17 @@ export type MuscleTotals = {
   sessions: number;
 };
 
-export async function getMuscleTotals(days = 7): Promise<MuscleTotals[]> {
+/** A window of the last N days, or "week": since Monday 00:00 on the phone's
+ *  calendar (Postgres weeks start on Monday; lib/pg.ts sets the time zone). */
+export type Window = number | "week";
+
+/** $1 is the day count, or NULL for the training week. */
+const sinceSQL = `CASE WHEN $1::int IS NULL THEN date_trunc('week', now())
+                       ELSE now() - ($1::int * interval '1 day') END`;
+
+const windowParam = (w: Window) => (w === "week" ? null : w);
+
+export async function getMuscleTotals(days: Window = 7): Promise<MuscleTotals[]> {
   const rows = (await sql.query(
     `SELECT mc.credit_muscle AS muscle_group,
             coalesce(sum(mc.credit) FILTER (WHERE ${countedSetSQL}), 0) AS working_sets,
@@ -1042,10 +1052,10 @@ export async function getMuscleTotals(days = 7): Promise<MuscleTotals[]> {
        JOIN set_logs sl ON sl.exercise_log_id = el.id
       CROSS JOIN LATERAL ${muscleCreditSQL} AS mc
       WHERE s.finished_at IS NOT NULL
-        AND s.started_at >= now() - ($1::int * interval '1 day')
+        AND s.started_at >= ${sinceSQL}
         AND sl.is_completed
       GROUP BY 1 ORDER BY effective_reps DESC, working_sets DESC`,
-    [days, HARD_SET_MAX_RIR],
+    [windowParam(days), HARD_SET_MAX_RIR],
   )) as {
     muscle_group: string; working_sets: string; hard_sets: string; effective_reps: string;
     rated_sets: string; volume: string; sessions: string;
@@ -1133,7 +1143,7 @@ export type Headline = {
   ratedSets: number;
 };
 
-export async function getHeadline(days: number): Promise<Headline> {
+export async function getHeadline(days: Window): Promise<Headline> {
   const rows = (await sql.query(
     `SELECT count(DISTINCT s.id) AS sessions,
             coalesce(sum(sl.weight * sl.reps) FILTER (WHERE ${countedSetSQL}), 0) AS volume,
@@ -1144,8 +1154,8 @@ export async function getHeadline(days: number): Promise<Headline> {
        LEFT JOIN exercise_logs el ON el.session_id = s.id
        LEFT JOIN set_logs sl ON sl.exercise_log_id = el.id AND sl.is_completed
       WHERE s.finished_at IS NOT NULL
-        AND s.started_at >= now() - ($1::int * interval '1 day')`,
-    [days],
+        AND s.started_at >= ${sinceSQL}`,
+    [windowParam(days)],
   )) as {
     sessions: string; volume: string; working_sets: string;
     effective_reps: string; rated_sets: string;
