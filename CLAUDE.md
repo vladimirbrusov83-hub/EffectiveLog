@@ -447,6 +447,10 @@ is a list you scan to pick from, and the whole row is the start button.
 Tapping a day on the home card still starts it directly and skips that screen. `/start`
 redirects into the open session if there is one, because there is only ever one.
 
+**What's new** (`components/whats-new.tsx`, Oct 2026, his ask): a card on Today listing new
+features, shown **once**, to people with a finished workout only. For the next batch, change
+`RELEASE` and `ITEMS` there.
+
 The middle home tile is **Sess/time** (`getWeekTime`): time over session count, this week over
 last week (Oct 2026, ported from IronLogWeb). The effective-reps-per-muscle drawer holds a **This
 week / Last week** carousel (`components/week-carousel.tsx`, native snap like the program card);

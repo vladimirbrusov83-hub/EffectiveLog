@@ -15,6 +15,7 @@ import { routes } from "@/lib/routes";
 import { BackupNudge } from "@/components/backup";
 import { SafariTabWarning } from "@/components/install-gate";
 import { WeekCarousel } from "@/components/week-carousel";
+import { WhatsNew } from "@/components/whats-new";
 import { effectiveRepsCoverage, totalEffectiveReps } from "@/lib/effective-reps";
 import {
   sessionErBand, targetNote, weeklyErTarget,
@@ -33,6 +34,7 @@ export default function HomePage() {
         title="Effective Log"
       />
       <SafariTabWarning />
+      <WhatsNew />
       <BackupNudge />
       <HomeLive />
     </Page>
