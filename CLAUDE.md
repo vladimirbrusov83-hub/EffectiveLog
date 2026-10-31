@@ -213,12 +213,12 @@ by week**, then By muscle group, By exercise, Personal records, Bodyweight, How 
 is counted (last). By muscle group, By exercise and Personal records are native `<details>`
 (`Fold` in `page.tsx`), closed by default, count on the summary row. Days & time is
 `app/stats/training-time.tsx`: a 5-across picker (7d/30d/90d/1y/All) showing one window's
-days + time; all windows come from the server, the pick is `localStorage`
+days + sessions + time; all windows come from the server, the pick is `localStorage`
 (`effectivelog.stats.timeWindow`).
 
 ## Stats: effective reps by week
 
-One chart, not one per muscle (Vladimir, Oct 2026, to save screen space). `app/stats/weekly-chart.tsx` takes `getWeeklyMuscleTotals(12)` — every week start in the window (drawn as connected dots; a week with nothing for the picked muscle breaks the line and shows a grey dot on the baseline) plus per-muscle-per-week rows — and a chip row picks All muscles or one group. "All" is the sum of the rows. The pick is remembered in `localStorage` (`effectivelog.stats.muscle`). The line under it carries the `rated of sets` count. It ignores the 7d/30d/1y tabs; it is always the last 12 weeks.
+One chart, not one per muscle (Vladimir, Oct 2026, to save screen space). `app/stats/weekly-chart.tsx` takes `getWeeklyMuscleTotals(12)` — every week start in the window (drawn as connected dots; a week with nothing for the picked muscle breaks the line and shows a grey dot on the baseline) plus per-muscle-per-week rows — and a chip row picks All muscles or one group. "All" is the sum of the rows. The pick is remembered in `localStorage` (`effectivelog.stats.muscle`). The line under it carries the `rated of sets` count. It ignores the 7d/30d/1y tabs; it is always the last 12 weeks. **Intensity** (Oct 2026, ported from IronLogWeb) is sets ÷ minutes trained per week. It is the one number that counts **every ticked set**, warm-ups and 5 RIR included (`allSets`), because their time is in the minutes; everything else stays on `countedSetSQL`. Time belongs to a whole workout, so it covers all lifts and hides the chips.
 
 ## Design
 
@@ -447,7 +447,10 @@ is a list you scan to pick from, and the whole row is the start button.
 Tapping a day on the home card still starts it directly and skips that screen. `/start`
 redirects into the open session if there is one, because there is only ever one.
 
-Hard sets per muscle and Recent workouts are native `<details>` drawers, closed by
+The middle home tile is **Sess/time** (`getWeekTime`): time over session count, this week over
+last week (Oct 2026, ported from IronLogWeb). The effective-reps-per-muscle drawer holds a **This
+week / Last week** carousel (`components/week-carousel.tsx`, native snap like the program card);
+its summary row always reads this week. Hard sets per muscle and Recent workouts are native `<details>` drawers, closed by
 default, each with the headline on its summary row so the page reads without opening them.
 
 ## Things that will bite

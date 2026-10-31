@@ -41,6 +41,8 @@ console.log("weeklyMuscle", JSON.stringify(await db.getWeeklyMuscleTotals(4)));
 console.log("muscle", await db.getMuscleTotals(7));
 console.log("exercise", await db.getExerciseTotals(30));
 console.log("time", await db.getTrainingTime([7, 30, null]));
+console.log("weekTime", await db.getWeekTime());
+console.log("lastWeekMuscles", await db.getLastWeekMuscleTotals());
 console.log("prs", await db.getPersonalRecords());
 console.log("last", [...(await db.getLastSessionSets([log.name])).entries()]);
 const opts = await db.getLiftSessions(log.name);

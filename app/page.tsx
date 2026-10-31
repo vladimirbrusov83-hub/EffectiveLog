@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import {
-  getActiveSession, getFinishedSessions, getHeadline, getLastWeekHeadline, getMuscleTotals,
-  getProgramsByRecentUse, getSettings,
+  getActiveSession, getFinishedSessions, getHeadline, getLastWeekHeadline,
+  getLastWeekMuscleTotals, getMuscleTotals, type MuscleTotals,
+  getProgramsByRecentUse, getSettings, getWeekTime,
 } from "@/lib/db";
 import {
   BAND_COLOR, ButtonLink, Header, Page, Panel, SessionErBar,
@@ -13,6 +14,7 @@ import { useLive } from "@/lib/live";
 import { routes } from "@/lib/routes";
 import { BackupNudge } from "@/components/backup";
 import { SafariTabWarning } from "@/components/install-gate";
+import { WeekCarousel } from "@/components/week-carousel";
 import { effectiveRepsCoverage, totalEffectiveReps } from "@/lib/effective-reps";
 import {
   sessionErBand, targetNote, weeklyErTarget,
@@ -45,10 +47,12 @@ function HomeLive() {
     getHeadline("week"),
     getLastWeekHeadline(),
     getMuscleTotals("week"),
+    getLastWeekMuscleTotals(),
     getSettings(),
+    getWeekTime(),
   ]));
   if (!data) return <div className="min-h-[60vh]" aria-busy />;
-  const [active, programs, recent, week, lastWeek, muscles, settings] = data;
+  const [active, programs, recent, week, lastWeek, muscles, lastWeekMuscles, settings, weekTime] = data;
 
   // Ordered most-recently-trained first, so the card opens on the one being run.
   const hasProgram = programs.length > 0;
@@ -76,7 +80,13 @@ function HomeLive() {
           last={lastWeek.effectiveReps.toLocaleString("en-US")}
           accent
         />
-        <Tile label="Sessions" value={String(week.sessions)} />
+        <SplitTile
+          label="Sess/time"
+          now={hoursMinutes(weekTime.now.seconds)}
+          nowUnder={sessionCount(weekTime.now.sessions)}
+          last={hoursMinutes(weekTime.last.seconds)}
+          lastUnder={sessionCount(weekTime.last.sessions)}
+        />
         <SplitTile
           label={`Vol ${unit}`}
           now={Math.round(week.volume).toLocaleString("en-US")}
@@ -138,47 +148,41 @@ function HomeLive() {
           </svg>
         </summary>
 
-        <div className="border-t border-line px-4 py-3">
-          {muscles.length === 0 ? (
-            <p className="text-sm text-ink-faint">
-              Finish a workout and each muscle you trained shows up here.
+        <div className="border-t border-line">
+          <WeekCarousel
+            pages={[
+              {
+                label: "This week",
+                content: (
+                  <MuscleWeek
+                    muscles={muscles}
+                    targets={settings.muscleTargets}
+                    empty="Finish a workout and each muscle you trained shows up here."
+                  />
+                ),
+              },
+              {
+                label: "Last week",
+                content: (
+                  <MuscleWeek
+                    muscles={lastWeekMuscles}
+                    targets={settings.muscleTargets}
+                    empty="Nothing logged last week."
+                  />
+                ),
+              },
+            ]}
+          />
+          <div className="px-4 pb-3">
+            <p className="text-[11px] leading-snug text-ink-faint">
+              Effective reps are coloured and barred against{" "}
+              {targetNote(settings.muscleTargets, "weekly")}; the green band is the range. A hard
+              set finished within 3 reps of failure.
             </p>
-          ) : (
-            <>
-              <ul className="space-y-3">
-                {muscles.map((m) => {
-                  const target = weeklyErTarget(m.muscleGroup, settings.muscleTargets);
-                  const band = sessionErBand(m.effectiveReps, target);
-                  return (
-                    <li key={m.muscleGroup}>
-                      <div className="flex items-baseline justify-between gap-2 text-sm">
-                        <span className="font-medium">{m.muscleGroup}</span>
-                        <span className="tnum text-xs">
-                          <span className={`display text-base font-semibold ${BAND_COLOR[band]}`}>
-                            {m.effectiveReps}
-                          </span>
-                          <span className="text-ink-faint"> eff reps · </span>
-                          <span className="text-ink-dim">{m.hardSets}</span>
-                          <span className="text-ink-faint"> hard sets</span>
-                        </span>
-                      </div>
-                      <div className="mt-1.5">
-                        <SessionErBar er={m.effectiveReps} band={band} target={target} />
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="mt-3 text-[11px] leading-snug text-ink-faint">
-                Effective reps are coloured and barred against{" "}
-                {targetNote(settings.muscleTargets, "weekly")}; the green band is the range. A hard
-                set finished within 3 reps of failure.
-              </p>
-              <Link href="/stats" className="mt-2 inline-block text-xs text-accent">
-                Full breakdown on Stats →
-              </Link>
-            </>
-          )}
+            <Link href="/stats" className="mt-2 inline-block text-xs text-accent">
+              Full breakdown on Stats →
+            </Link>
+          </div>
         </div>
       </details>
 
@@ -257,45 +261,80 @@ function HomeLive() {
   );
 }
 
+/** One week's muscles, as the query orders them, each against its weekly target. */
+function MuscleWeek({ muscles, targets, empty }: {
+  muscles: MuscleTotals[]; targets: Parameters<typeof weeklyErTarget>[1]; empty: string;
+}) {
+  if (muscles.length === 0) return <p className="text-sm text-ink-faint">{empty}</p>;
+  return (
+    <ul className="space-y-3">
+      {muscles.map((m) => {
+        const target = weeklyErTarget(m.muscleGroup, targets);
+        const band = sessionErBand(m.effectiveReps, target);
+        return (
+          <li key={m.muscleGroup}>
+            <div className="flex items-baseline justify-between gap-2 text-sm">
+              <span className="font-medium">{m.muscleGroup}</span>
+              <span className="tnum text-xs">
+                <span className={`display text-base font-semibold ${BAND_COLOR[band]}`}>
+                  {m.effectiveReps}
+                </span>
+                <span className="text-ink-faint"> eff reps · </span>
+                <span className="text-ink-dim">{m.hardSets}</span>
+                <span className="text-ink-faint"> hard sets</span>
+              </span>
+            </div>
+            <div className="mt-1.5">
+              <SessionErBar er={m.effectiveReps} band={band} target={target} />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** 55,733 → "55.7k" for last week: the full number under the diagonal ran into
  *  it on a phone. This week stays in full (Vladimir, Oct 2026). */
 function compactVolume(v: number): string {
   return v >= 10_000 ? `${(v / 1000).toFixed(1)}k` : Math.round(v).toLocaleString("en-US");
 }
 
+/** 3 h 5 min → "3h:05m". */
+function hoursMinutes(seconds: number): string {
+  const minutes = Math.round(seconds / 60);
+  return `${Math.floor(minutes / 60)}h:${String(minutes % 60).padStart(2, "0")}m`;
+}
+
+function sessionCount(n: number): string {
+  return `${n} session${n === 1 ? "" : "s"}`;
+}
+
 /** This week over last week: a diagonal cuts the box, this week top-left,
  *  last week bottom-right (Vladimir, Oct 2026). */
-function SplitTile({ label, now, last, accent = false }: {
-  label: string; now: string; last: string; accent?: boolean;
+function SplitTile({ label, now, nowUnder, last, lastUnder, accent = false }: {
+  label: string; now: string; nowUnder?: string; last: string; lastUnder?: string; accent?: boolean;
 }) {
   return (
-    <div className="relative min-h-[84px] overflow-hidden rounded-2xl border border-line bg-panel">
+    <div className="relative min-h-[112px] overflow-hidden rounded-2xl border border-line bg-panel">
       <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100"
            preserveAspectRatio="none" aria-hidden>
-        <line x1="100" y1="26" x2="18" y2="100" stroke="var(--line-2)" strokeWidth="1.5"
+        <line x1="100" y1="18" x2="8" y2="100" stroke="var(--line-2)" strokeWidth="1.5"
               vectorEffect="non-scaling-stroke" />
       </svg>
       <div className="absolute left-2.5 top-2.5">
         <div className="eyebrow" style={{ fontSize: 9 }}>{label} · this wk</div>
         <div className={`display tnum text-2xl font-semibold leading-none ${accent ? "text-accent" : ""}`}>{now}</div>
+        {nowUnder && <div className="tnum mt-0.5 text-[11px] leading-none text-ink-dim">{nowUnder}</div>}
       </div>
       <div className="absolute bottom-2 right-2.5 text-right">
-        <div className="display tnum text-base font-semibold leading-none text-ink-dim">{last}</div>
+        <div className={`display tnum font-semibold leading-none text-ink-dim ${lastUnder ? "text-sm" : "text-base"}`}>{last}</div>
+        {lastUnder && <div className="tnum mt-0.5 text-[10px] leading-none text-ink-dim">{lastUnder}</div>}
         <div className="eyebrow" style={{ fontSize: 9 }}>Last wk</div>
       </div>
-      <span className="sr-only">{label}: {now} this week, {last} last week</span>
-    </div>
-  );
-}
-
-/** A compact headline number. Smaller than `Stat` because three sit on one row. */
-function Tile({ label, value, accent = false }: { label: string; value: string; accent?: boolean }) {
-  return (
-    <div className="rounded-2xl border border-line bg-panel px-2.5 py-2.5">
-      <div className="eyebrow truncate" style={{ fontSize: 9 }}>{label}</div>
-      <div className={`display tnum mt-0.5 truncate text-2xl font-semibold ${accent ? "text-accent" : ""}`}>
-        {value}
-      </div>
+      <span className="sr-only">
+        {label}: {now}{nowUnder && `, ${nowUnder}`} this week, {last}{lastUnder && `, ${lastUnder}`} last week
+      </span>
     </div>
   );
 }

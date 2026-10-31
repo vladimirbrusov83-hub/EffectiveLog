@@ -965,11 +965,19 @@ export type WeeklyMuscleRow = {
  * The last `weeks` week starts, oldest first — empty weeks included so a gap
  * shows as a gap — plus effective reps per muscle per week, split into main
  * and "Also works ½" credit. "All muscles" is the sum of the primary rows.
+ * `seconds` is the time trained per week, for sets per minute; it reads
+ * `sessions` alone, because joining the sets would add a duration once per set.
+ * `allSets` is every ticked set per week, warm-ups and 5 RIR included: the time
+ * spent on them is in `seconds`, so intensity counts them (Vladimir, Oct 2026).
+ * It is for that one number — every other total stays on `countedSetSQL`.
  */
 export async function getWeeklyMuscleTotals(
   weeks = 12,
-): Promise<{ weeks: string[]; rows: WeeklyMuscleRow[] }> {
-  const [weekRows, rows] = await Promise.all([
+): Promise<{
+  weeks: string[]; rows: WeeklyMuscleRow[];
+  seconds: Record<string, number>; allSets: Record<string, number>;
+}> {
+  const [weekRows, rows, timeRows, setRows] = await Promise.all([
     sql.query(
       `SELECT to_char(w, 'YYYY-MM-DD') AS week_start
          FROM generate_series(date_trunc('week', now()) - ($1::int - 1) * interval '1 week',
@@ -998,9 +1006,31 @@ export async function getWeeklyMuscleTotals(
       week_start: string; muscle_group: string; is_primary: boolean; effective_reps: string;
       working_sets: string; rated_sets: string; volume: string;
     }[]>,
+    sql.query(
+      `SELECT to_char(date_trunc('week', started_at), 'YYYY-MM-DD') AS week_start,
+              sum(duration_seconds) AS seconds
+         FROM sessions
+        WHERE finished_at IS NOT NULL
+          AND started_at >= date_trunc('week', now()) - ($1::int - 1) * interval '1 week'
+        GROUP BY 1`,
+      [weeks],
+    ) as unknown as Promise<{ week_start: string; seconds: string }[]>,
+    sql.query(
+      `SELECT to_char(date_trunc('week', s.started_at), 'YYYY-MM-DD') AS week_start,
+              count(sl.id) AS sets
+         FROM sessions s
+         JOIN exercise_logs el ON el.session_id = s.id
+         JOIN set_logs sl ON sl.exercise_log_id = el.id AND sl.is_completed
+        WHERE s.finished_at IS NOT NULL
+          AND s.started_at >= date_trunc('week', now()) - ($1::int - 1) * interval '1 week'
+        GROUP BY 1`,
+      [weeks],
+    ) as unknown as Promise<{ week_start: string; sets: string }[]>,
   ]);
   return {
     weeks: weekRows.map((r) => r.week_start),
+    seconds: Object.fromEntries(timeRows.map((r) => [r.week_start, Number(r.seconds)])),
+    allSets: Object.fromEntries(setRows.map((r) => [r.week_start, Number(r.sets)])),
     rows: rows
       .map((r) => ({
         weekStart: r.week_start,
@@ -1071,6 +1101,44 @@ export async function getMuscleTotals(days: Window = 7): Promise<MuscleTotals[]>
   }));
 }
 
+/** Per-muscle totals for last calendar week, Monday to Sunday on the phone's
+ *  calendar — the Last week page of the home drawer. Counted like getMuscleTotals. */
+export async function getLastWeekMuscleTotals(): Promise<MuscleTotals[]> {
+  const rows = (await sql.query(
+    `SELECT mc.credit_muscle AS muscle_group,
+            coalesce(sum(mc.credit) FILTER (WHERE ${countedSetSQL}), 0) AS working_sets,
+            coalesce(sum(mc.credit) FILTER (WHERE ${countedSetSQL} AND sl.rir <= $1), 0) AS hard_sets,
+            coalesce(sum(mc.credit * (${effectiveRepsSQL})), 0) AS effective_reps,
+            coalesce(sum(mc.credit) FILTER (WHERE ${countedSetSQL} AND sl.rir IS NOT NULL), 0) AS rated_sets,
+            coalesce(sum(mc.credit * sl.weight * sl.reps) FILTER (WHERE ${countedSetSQL}), 0) AS volume,
+            count(DISTINCT s.id) FILTER (WHERE ${countedSetSQL}) AS sessions
+       FROM sessions s
+       JOIN exercise_logs el ON el.session_id = s.id
+       JOIN set_logs sl ON sl.exercise_log_id = el.id
+      CROSS JOIN LATERAL ${muscleCreditSQL} AS mc
+      WHERE s.finished_at IS NOT NULL
+        AND s.started_at >= date_trunc('week', now()) - interval '1 week'
+        AND s.started_at < date_trunc('week', now())
+        AND sl.is_completed
+      GROUP BY 1 ORDER BY effective_reps DESC, working_sets DESC`,
+    [HARD_SET_MAX_RIR],
+  )) as {
+    muscle_group: string; working_sets: string; hard_sets: string; effective_reps: string;
+    rated_sets: string; volume: string; sessions: string;
+  }[];
+  return rows
+    .map((r) => ({
+      muscleGroup: r.muscle_group,
+      workingSets: Number(r.working_sets),
+      hardSets: Number(r.hard_sets),
+      effectiveReps: Number(r.effective_reps),
+      ratedSets: Number(r.rated_sets),
+      volume: Number(r.volume),
+      sessions: Number(r.sessions),
+    }))
+    .filter((r) => r.workingSets > 0);
+}
+
 export type ExerciseTotals = {
   name: string;
   workingSets: number;
@@ -1109,7 +1177,7 @@ export async function getExerciseTotals(days = 30): Promise<ExerciseTotals[]> {
   }));
 }
 
-export type TrainingTime = { days: number | null; daysTrained: number; seconds: number };
+export type TrainingTime = { days: number | null; daysTrained: number; sessions: number; seconds: number };
 
 /**
  * Days trained and time trained, for each window at once (null = all time).
@@ -1121,6 +1189,7 @@ export async function getTrainingTime(windows: (number | null)[]): Promise<Train
   const rows = (await sql.query(
     `SELECT w.days,
             count(DISTINCT s.started_at::date) AS days_trained,
+            count(s.id) AS sessions,
             coalesce(sum(s.duration_seconds), 0) AS seconds
        FROM unnest($1::int[]) WITH ORDINALITY AS w(days, ord)
        LEFT JOIN sessions s
@@ -1129,9 +1198,10 @@ export async function getTrainingTime(windows: (number | null)[]): Promise<Train
       GROUP BY w.days, w.ord
       ORDER BY w.ord`,
     [windows],
-  )) as { days: number | null; days_trained: string; seconds: string }[];
+  )) as { days: number | null; days_trained: string; sessions: string; seconds: string }[];
   return rows.map((r) => ({
-    days: r.days, daysTrained: Number(r.days_trained), seconds: Number(r.seconds),
+    days: r.days, daysTrained: Number(r.days_trained), sessions: Number(r.sessions),
+    seconds: Number(r.seconds),
   }));
 }
 
@@ -1161,6 +1231,30 @@ export async function getLastWeekHeadline(): Promise<{ effectiveReps: number; vo
   return {
     effectiveReps: Number(rows[0]?.effective_reps ?? 0),
     volume: Number(rows[0]?.volume ?? 0),
+  };
+}
+
+export type WeekTime = { sessions: number; seconds: number };
+
+/** Finished sessions and training time for this week and last, Monday to Sunday
+ *  on the phone's calendar — the home screen's middle tile (Vladimir, Oct 2026).
+ *  Reads `sessions` alone: joining the sets would add a duration once per set. */
+export async function getWeekTime(): Promise<{ now: WeekTime; last: WeekTime }> {
+  const rows = (await sql.query(
+    `WITH wk AS (SELECT date_trunc('week', now()) AS start)
+     SELECT count(*) FILTER (WHERE s.started_at >= wk.start) AS now_sessions,
+            coalesce(sum(s.duration_seconds) FILTER (WHERE s.started_at >= wk.start), 0) AS now_seconds,
+            count(*) FILTER (WHERE s.started_at < wk.start) AS last_sessions,
+            coalesce(sum(s.duration_seconds) FILTER (WHERE s.started_at < wk.start), 0) AS last_seconds
+       FROM sessions s CROSS JOIN wk
+      WHERE s.finished_at IS NOT NULL
+        AND s.started_at >= wk.start - interval '1 week'`,
+    [],
+  )) as { now_sessions: string; now_seconds: string; last_sessions: string; last_seconds: string }[];
+  const r = rows[0];
+  return {
+    now: { sessions: Number(r?.now_sessions ?? 0), seconds: Number(r?.now_seconds ?? 0) },
+    last: { sessions: Number(r?.last_sessions ?? 0), seconds: Number(r?.last_seconds ?? 0) },
   };
 }
 

@@ -103,13 +103,14 @@ function Inner() {
           windows={TIME_WINDOWS.map((w, i) => ({
             label: w.label,
             days: time[i]?.daysTrained ?? 0,
+            sessions: time[i]?.sessions ?? 0,
             time: fmtDuration(time[i]?.seconds ?? 0),
           }))}
         />
       </section>
 
       <section className="rise rise-2 mb-5">
-        <WeeklyChart weeks={weekly.weeks} rows={weekly.rows} unit={unit} />
+        <WeeklyChart weeks={weekly.weeks} rows={weekly.rows} seconds={weekly.seconds} allSets={weekly.allSets} unit={unit} />
       </section>
 
       <Fold title="By muscle group · per week" hint={`${muscles.length} muscle${muscles.length === 1 ? "" : "s"}`}>
