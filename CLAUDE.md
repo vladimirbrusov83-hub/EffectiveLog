@@ -452,8 +452,13 @@ features, shown **once**, to people with a finished workout only. For the next b
 `RELEASE` and `ITEMS` there.
 
 The middle home tile is **Sess/time** (`getWeekTime`): time over session count, this week over
-last week (Oct 2026, ported from IronLogWeb). The effective-reps-per-muscle drawer holds a **This
-week / Last week** carousel (`components/week-carousel.tsx`, native snap like the program card);
+last week (Oct 2026, ported from IronLogWeb). The effective-reps-per-muscle drawer holds a **Last
+week / This week** switch (`components/muscle-week-switch.tsx`). Since Nov 2026 (ported from
+IronLogWeb) it is one list that never slides: both weeks share one muscle order
+(`sharedMuscleRows`, zeros for a muscle trained only in the other week), and a sideways swipe
+or tab tap only rolls the numbers (`components/animated.tsx`) and glides the bar (`GlideBar`).
+The lift screen's ⋯ panel (Last / This workout) works the same way. Do not bring back a
+sliding carousel there;
 its summary row always reads this week. Hard sets per muscle and Recent workouts are native `<details>` drawers, closed by
 default, each with the headline on its summary row so the page reads without opening them.
 

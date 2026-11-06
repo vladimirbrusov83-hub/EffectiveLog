@@ -8,7 +8,8 @@ import {
 } from "@/app/actions";
 import { RestTimer } from "@/components/rest-timer";
 import { WorkoutClock } from "@/components/workout-clock";
-import { BAND_COLOR, BackLink, Button, SessionErBar, inputClass } from "@/components/ui";
+import { BAND_COLOR, BackLink, Button, GlideBar, inputClass } from "@/components/ui";
+import { RollingNumber, useSideSwipe } from "@/components/animated";
 import {
   EFFECTIVE_REP_THRESHOLD, MAX_COUNTED_RIR, MAX_RIR, effectiveReps,
   isCountedSet, totalEffectiveReps, type MuscleSlice,
@@ -425,27 +426,41 @@ export function ExerciseScreen({
  * set columns (last on the left, today on the right): this workout so
  * far, and the workout before it (the last run of the same program day, else
  * the most recent one). Vladimir asked for the second tab in September 2026 to
- * see last time's per-muscle totals mid-workout. It replaced a per-session note
- * field that used to sit in this drawer. Bars are coloured against the paper's
- * 20–40 per session; they describe workouts, they never suggest a load.
+ * see last time's per-muscle totals mid-workout. Bars are coloured against each
+ * muscle's per-workout target; they describe workouts, they never suggest a load.
+ *
+ * Since November 2026 (ported from IronLogWeb) both tabs share one list in one
+ * muscle order (zeros where a tab has none), and a sideways swipe or tab tap only
+ * rolls the numbers and glides the bars — the names and bars never move.
  */
+type PanelTab = "last" | "today";
+
 function MusclePanel({
   byMuscle, previous, current, targets,
 }: {
   byMuscle: MuscleSlice[]; previous: PreviousWorkout | null; current: string;
   targets: MuscleTargets;
 }) {
-  const [tab, setTab] = useState<"today" | "last">("today");
-  const showing = tab === "last" && previous ? previous.byMuscle : byMuscle;
+  const [tab, setTab] = useState<PanelTab>("today");
+  // Finger right → last workout (the left tab); left → this workout.
+  const swipe = useSideSwipe((dir) => { if (dir === 1 && previous) setTab("last"); else if (dir === -1) setTab("today"); });
+
+  const today = new Map(byMuscle.map((m) => [m.muscleGroup, m]));
+  const last = new Map((previous?.byMuscle ?? []).map((m) => [m.muscleGroup, m]));
+  const er = (m: { effectiveReps: number } | undefined) => m?.effectiveReps ?? 0;
+  const order = [...new Set([...today.keys(), ...last.keys()])].sort((a, b) =>
+    er(today.get(b)) - er(today.get(a)) || er(last.get(b)) - er(last.get(a)) || a.localeCompare(b));
+  const shown = tab === "last" ? last : today;
+
   const lastLabel = previous
     ? new Date(previous.startedAt).toLocaleDateString("en-US", { day: "numeric", month: "short" })
     : null;
   const tabClass = (on: boolean) =>
-    `flex-1 rounded-md px-2 py-1.5 text-xs font-semibold ${
+    `flex-1 rounded-md px-2 py-1.5 text-xs font-semibold transition-colors duration-300 ${
       on ? "bg-panel-3 text-ink" : "text-ink-faint"
     }`;
   return (
-    <div>
+    <div style={swipe.style} onTouchStart={swipe.onTouchStart} onTouchEnd={swipe.onTouchEnd}>
       <div className="mb-2.5 flex gap-1 rounded-lg bg-panel-2 p-1" role="tablist">
         <button role="tab" aria-selected={tab === "last"} className={tabClass(tab === "last")}
           onClick={() => setTab("last")} disabled={!previous}>
@@ -456,31 +471,33 @@ function MusclePanel({
           This workout
         </button>
       </div>
-      {tab === "last" && previous && (
-        <p className="mb-2 truncate text-xs text-ink-faint">{previous.dayName}</p>
-      )}
-      {showing.length === 0 ? (
-        <p className="text-xs text-ink-faint">No working sets logged{tab === "today" ? " yet" : ""}.</p>
+      <p className="mb-2 truncate text-xs text-ink-faint">
+        {tab === "last" && previous ? previous.dayName : "This workout so far"}
+      </p>
+      {order.length === 0 ? (
+        <p className="text-xs text-ink-faint">No working sets logged yet.</p>
       ) : (
         <ul className="space-y-2.5">
-          {showing.map((m) => {
-            const target = sessionErTarget(m.muscleGroup, targets);
-            const band = sessionErBand(m.effectiveReps, target);
+          {order.map((name) => {
+            const m = shown.get(name);
+            const target = sessionErTarget(name, targets);
+            const band = sessionErBand(er(m), target);
             return (
-              <li key={m.muscleGroup}>
+              <li key={name}>
                 <div className="flex items-baseline justify-between text-sm">
-                  <span className={m.muscleGroup === current ? "font-semibold text-ink" : "text-ink-dim"}>
-                    {m.muscleGroup}
+                  <span className={name === current ? "font-semibold text-ink" : "text-ink-dim"}>
+                    {name}
                   </span>
                   <span className="tnum text-xs text-ink-faint">
-                    <span className={`display text-base font-semibold ${BAND_COLOR[band]}`}>
-                      {m.effectiveReps}
+                    <span className={`display text-base font-semibold transition-colors duration-500 ${BAND_COLOR[band]}`}>
+                      <RollingNumber value={er(m)} />
                     </span>
-                    {" · "}{m.scoredSets} of {m.workingSets} sets rated
+                    {" · "}<RollingNumber value={m?.scoredSets ?? 0} /> of{" "}
+                    <RollingNumber value={m?.workingSets ?? 0} /> sets rated
                   </span>
                 </div>
                 <div className="mt-1">
-                  <SessionErBar er={m.effectiveReps} band={band} target={target} />
+                  <GlideBar value={er(m)} band={band} target={target} />
                 </div>
               </li>
             );

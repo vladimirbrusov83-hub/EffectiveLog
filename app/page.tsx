@@ -7,14 +7,14 @@ import {
   getProgramsByRecentUse, getSettings, getWeekTime,
 } from "@/lib/db";
 import {
-  BAND_COLOR, ButtonLink, Header, Page, Panel, SessionErBar,
+  BAND_COLOR, ButtonLink, Header, Page, Panel, 
 } from "@/components/ui";
 import { ProgramCarousel } from "@/components/program-carousel";
 import { useLive } from "@/lib/live";
 import { routes } from "@/lib/routes";
 import { BackupNudge } from "@/components/backup";
 import { SafariTabWarning } from "@/components/install-gate";
-import { WeekCarousel } from "@/components/week-carousel";
+import { MuscleWeekSwitch, type MuscleWeekRow } from "@/components/muscle-week-switch";
 import { WhatsNew } from "@/components/whats-new";
 import { effectiveRepsCoverage, totalEffectiveReps } from "@/lib/effective-reps";
 import {
@@ -151,29 +151,10 @@ function HomeLive() {
         </summary>
 
         <div className="border-t border-line">
-          <WeekCarousel
-            pages={[
-              {
-                label: "This week",
-                content: (
-                  <MuscleWeek
-                    muscles={muscles}
-                    targets={settings.muscleTargets}
-                    empty="Finish a workout and each muscle you trained shows up here."
-                  />
-                ),
-              },
-              {
-                label: "Last week",
-                content: (
-                  <MuscleWeek
-                    muscles={lastWeekMuscles}
-                    targets={settings.muscleTargets}
-                    empty="Nothing logged last week."
-                  />
-                ),
-              },
-            ]}
+          <MuscleWeekSwitch
+            rows={sharedMuscleRows(muscles, lastWeekMuscles)}
+            targets={settings.muscleTargets}
+            empty="Finish a workout and each muscle you trained shows up here."
           />
           <div className="px-4 pb-3">
             <p className="text-[11px] leading-snug text-ink-faint">
@@ -263,37 +244,26 @@ function HomeLive() {
   );
 }
 
-/** One week's muscles, as the query orders them, each against its weekly target. */
-function MuscleWeek({ muscles, targets, empty }: {
-  muscles: MuscleTotals[]; targets: Parameters<typeof weeklyErTarget>[1]; empty: string;
-}) {
-  if (muscles.length === 0) return <p className="text-sm text-ink-faint">{empty}</p>;
-  return (
-    <ul className="space-y-3">
-      {muscles.map((m) => {
-        const target = weeklyErTarget(m.muscleGroup, targets);
-        const band = sessionErBand(m.effectiveReps, target);
-        return (
-          <li key={m.muscleGroup}>
-            <div className="flex items-baseline justify-between gap-2 text-sm">
-              <span className="font-medium">{m.muscleGroup}</span>
-              <span className="tnum text-xs">
-                <span className={`display text-base font-semibold ${BAND_COLOR[band]}`}>
-                  {m.effectiveReps}
-                </span>
-                <span className="text-ink-faint"> eff reps · </span>
-                <span className="text-ink-dim">{m.hardSets}</span>
-                <span className="text-ink-faint"> hard sets</span>
-              </span>
-            </div>
-            <div className="mt-1.5">
-              <SessionErBar er={m.effectiveReps} band={band} target={target} />
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  );
+/** One order for both weeks, so a swipe keeps every muscle on its row and only
+ *  the numbers change (Vladimir, Nov 2026): every muscle trained in either week,
+ *  this week's effective reps first, last week's as the tie-break; a muscle missing
+ *  from a week shows 0 there. */
+function sharedMuscleRows(thisWeek: MuscleTotals[], lastWeek: MuscleTotals[]): MuscleWeekRow[] {
+  const now = new Map(thisWeek.map((m) => [m.muscleGroup, m]));
+  const last = new Map(lastWeek.map((m) => [m.muscleGroup, m]));
+  const pick = (m: MuscleTotals | undefined) =>
+    ({ effectiveReps: m?.effectiveReps ?? 0, hardSets: m?.hardSets ?? 0, workingSets: m?.workingSets ?? 0 });
+  return [...new Set([...now.keys(), ...last.keys()])]
+    .map((name) => ({ muscleGroup: name, n: pick(now.get(name)), l: pick(last.get(name)) }))
+    .sort((a, b) =>
+      b.n.effectiveReps - a.n.effectiveReps || b.n.workingSets - a.n.workingSets ||
+      b.l.effectiveReps - a.l.effectiveReps || b.l.workingSets - a.l.workingSets ||
+      a.muscleGroup.localeCompare(b.muscleGroup))
+    .map(({ muscleGroup, n, l }) => ({
+      muscleGroup,
+      now: { effectiveReps: n.effectiveReps, hardSets: n.hardSets },
+      last: { effectiveReps: l.effectiveReps, hardSets: l.hardSets },
+    }));
 }
 
 /** 55,733 → "55.7k" for last week: the full number under the diagonal ran into
