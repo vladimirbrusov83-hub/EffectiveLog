@@ -442,8 +442,8 @@ function MusclePanel({
   targets: MuscleTargets;
 }) {
   const [tab, setTab] = useState<PanelTab>("today");
-  // Finger right → last workout (the left tab); left → this workout.
-  const swipe = useSideSwipe((dir) => { if (dir === 1 && previous) setTab("last"); else if (dir === -1) setTab("today"); });
+  // Endless: with two tabs every swipe, either way, flips to the other one (Vladimir, Nov 2026).
+  const swipe = useSideSwipe(() => { if (previous) setTab((t) => (t === "last" ? "today" : "last")); });
 
   const today = new Map(byMuscle.map((m) => [m.muscleGroup, m]));
   const last = new Map((previous?.byMuscle ?? []).map((m) => [m.muscleGroup, m]));
