@@ -25,7 +25,6 @@ export function MuscleWeekSwitch({ rows, targets, empty }: {
   rows: MuscleWeekRow[]; targets: MuscleTargets | undefined; empty: string;
 }) {
   const [index, setIndex] = useState(0);
-  // Finger right → the tab to the left (last week); left → this week.
   // Endless: with two weeks every swipe, either way, flips to the other one (Vladimir, Nov 2026).
   const swipe = useSideSwipe(() => setIndex((i) => 1 - i));
 
