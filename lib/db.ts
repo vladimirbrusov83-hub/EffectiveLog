@@ -1068,7 +1068,9 @@ const sinceSQL = `CASE WHEN $1::int IS NULL THEN date_trunc('week', now())
 
 const windowParam = (w: Window) => (w === "week" ? null : w);
 
-export async function getMuscleTotals(days: Window = 7): Promise<MuscleTotals[]> {
+/** `liveSessionId` also counts that unfinished workout — the gym screen's
+ *  "This week" tab includes the one in progress (Nov 2026). */
+export async function getMuscleTotals(days: Window = 7, liveSessionId: string | null = null): Promise<MuscleTotals[]> {
   const rows = (await sql.query(
     `SELECT mc.credit_muscle AS muscle_group,
             coalesce(sum(mc.credit) FILTER (WHERE ${countedSetSQL}), 0) AS working_sets,
@@ -1081,11 +1083,11 @@ export async function getMuscleTotals(days: Window = 7): Promise<MuscleTotals[]>
        JOIN exercise_logs el ON el.session_id = s.id
        JOIN set_logs sl ON sl.exercise_log_id = el.id
       CROSS JOIN LATERAL ${muscleCreditSQL} AS mc
-      WHERE s.finished_at IS NOT NULL
+      WHERE (s.finished_at IS NOT NULL OR s.id = $3::uuid)
         AND s.started_at >= ${sinceSQL}
         AND sl.is_completed
       GROUP BY 1 ORDER BY effective_reps DESC, working_sets DESC`,
-    [windowParam(days), HARD_SET_MAX_RIR],
+    [windowParam(days), HARD_SET_MAX_RIR, liveSessionId],
   )) as {
     muscle_group: string; working_sets: string; hard_sets: string; effective_reps: string;
     rated_sets: string; volume: string; sessions: string;

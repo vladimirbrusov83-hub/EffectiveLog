@@ -3,7 +3,8 @@
 import { useEffect } from "react";
 import {
   getExerciseNote, getLastSessionSets, getLiftSessions, getLiftSetsInSession,
-  getPreviousSession, getSession, getSettings,
+  getLastWeekMuscleTotals, getMuscleTotals, getPreviousSession, getSession, getSettings,
+  type MuscleTotals,
 } from "@/lib/db";
 import { effectiveRepsByMuscle } from "@/lib/effective-reps";
 import { go, useLive } from "@/lib/live";
@@ -35,26 +36,33 @@ function Inner() {
     const index = session.exercises.findIndex((e) => e.id === logId);
     if (index === -1) return { session, index };
     const log = session.exercises[index];
-    const [settings, latest, picked, liftSessions, note, previous] = await Promise.all([
+    const [settings, latest, picked, liftSessions, note, previous, lastWeek, thisWeek] = await Promise.all([
       getSettings(),
       getLastSessionSets([log.name]),
       fromId ? getLiftSetsInSession(log.name, fromId) : Promise.resolve(undefined),
       getLiftSessions(log.name),
       getExerciseNote(log.name),
       getPreviousSession(session),
+      getLastWeekMuscleTotals(),
+      getMuscleTotals("week", session.id),
     ]);
-    return { session, index, log, settings, latest, picked, liftSessions, note, previous };
+    return { session, index, log, settings, latest, picked, liftSessions, note, previous, lastWeek, thisWeek };
   }, [id, logId, fromId]);
 
   const finished = !!data?.session?.finishedAt;
   useEffect(() => { if (finished && id) go(routes.history(id), true); }, [finished, id]);
 
   if (!data || finished) return <Loading />;
-  const { session, index, log, settings, latest, picked, liftSessions, note, previous } = data;
+  const { session, index, log, settings, latest, picked, liftSessions, note, previous, lastWeek, thisWeek } = data;
   if (!session || !log || index === undefined || !settings || !latest || !liftSessions) {
     return <NotFound what="That lift" />;
   }
   const last = picked ?? latest.get(log.name.toLowerCase());
+  // The muscles this workout trains, main then helpers, in lift order —
+  // the week's numbers for what is being trained now, not every muscle.
+  const trained = [...new Set(session.exercises.flatMap((e) => [e.muscleGroup, ...e.secondaryMuscles]))];
+  const weekRows = (rows: MuscleTotals[] | undefined) => trained.map((m) => rows?.find((r) => r.muscleGroup === m)
+    ?? { muscleGroup: m, workingSets: 0, hardSets: 0, effectiveReps: 0, sessions: 0 });
 
   return (
     <ExerciseScreen
@@ -76,6 +84,8 @@ function Inner() {
         startedAt: previous.startedAt,
         byMuscle: effectiveRepsByMuscle(previous.exercises),
       } : null}
+      lastWeek={weekRows(lastWeek)}
+      thisWeek={weekRows(thisWeek)}
       muscleShared={session.exercises.some((e) =>
         e.id !== log.id
         && (e.muscleGroup === log.muscleGroup || e.secondaryMuscles.includes(log.muscleGroup))

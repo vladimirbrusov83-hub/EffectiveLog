@@ -14,12 +14,19 @@ import {
   EFFECTIVE_REP_THRESHOLD, MAX_COUNTED_RIR, MAX_RIR, effectiveReps,
   isCountedSet, totalEffectiveReps, type MuscleSlice,
 } from "@/lib/effective-reps";
-import { type MuscleTargets, sessionErBand, sessionErTarget, targetNote } from "@/lib/targets";
+import {
+  type MuscleTargets, WEEKLY_SETS_HIGH, WEEKLY_SETS_LOW, sessionErBand, sessionErTarget, targetNote,
+  weeklyErTarget, weeklySetBand,
+} from "@/lib/targets";
 import { setVolume } from "@/lib/types";
 import type { ExerciseNote, LastSession, LiftSessionOption } from "@/lib/db";
 import type { ExerciseLog, SetLog, Settings } from "@/lib/types";
 
 type PreviousWorkout = { dayName: string; startedAt: string; byMuscle: MuscleSlice[] };
+
+type WeekRow = {
+  muscleGroup: string; effectiveReps: number; workingSets: number; hardSets: number; sessions: number;
+};
 
 type Props = {
   sessionId: string;
@@ -45,6 +52,10 @@ type Props = {
   /** The workout before this one (same program day if possible), per muscle —
    *  the ⋯ panel's "Last time" tab. Null when there is none. */
   previous: PreviousWorkout | null;
+  /** Last Monday–Sunday and this one (this workout included), per muscle this
+   *  workout trains — the ⋯ panel's week tabs. Zeros where a muscle had none. */
+  lastWeek: WeekRow[];
+  thisWeek: WeekRow[];
 };
 
 /** The set the sheet is open on: an existing row to edit, or a new one. */
@@ -70,7 +81,7 @@ type SheetTarget = {
  */
 export function ExerciseScreen({
   sessionId, dayName, startedAt, log, index, total, settings, last, lastId, liftSessions,
-  note, byMuscle, muscleShared, previous,
+  note, byMuscle, muscleShared, previous, lastWeek, thisWeek,
 }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -169,7 +180,8 @@ export function ExerciseScreen({
         {menu && (
           <div className="mb-3 rounded-2xl border border-line bg-panel p-3">
             <MusclePanel
-              byMuscle={byMuscle} previous={previous} current={log.muscleGroup}
+              byMuscle={byMuscle} previous={previous} lastWeek={lastWeek} thisWeek={thisWeek}
+              current={log.muscleGroup}
               targets={settings.muscleTargets}
             />
           </div>
@@ -422,41 +434,58 @@ export function ExerciseScreen({
 /* ---------------------------------------------------------- muscle panel */
 
 /**
- * Effective reps per muscle behind the ⋯ button, with two tabs, ordered like the
- * set columns (last on the left, today on the right): this workout so
- * far, and the workout before it (the last run of the same program day, else
- * the most recent one). Vladimir asked for the second tab in September 2026 to
- * see last time's per-muscle totals mid-workout. Bars are coloured against each
- * muscle's per-workout target; they describe workouts, they never suggest a load.
+ * Effective reps per muscle behind the ⋯ button, four tabs ordered like the set
+ * columns (older on the left): the workout before this one (the last run of the
+ * same program day, else the most recent), last Monday–Sunday, this Monday–Sunday
+ * (this workout included), and this workout so far. Last workout came in September
+ * 2026; the two week tabs were ported from IronLogWeb in November 2026.
  *
- * Since November 2026 (ported from IronLogWeb) both tabs share one list in one
- * muscle order (zeros where a tab has none), and a sideways swipe or tab tap only
- * rolls the numbers and glides the bars — the names and bars never move.
+ * All tabs share one list in one muscle order (zeros where a tab has none), and a
+ * sideways swipe or tab tap only rolls the numbers and glides the bars — the names
+ * and bars never move. Workout tabs are coloured against each muscle's per-workout
+ * target, week tabs against its weekly target. They describe what happened; they
+ * never suggest a load.
  */
-type PanelTab = "last" | "today";
+type PanelTab = "last" | "week" | "thisWeek" | "today";
 
 function MusclePanel({
-  byMuscle, previous, current, targets,
+  byMuscle, previous, lastWeek, thisWeek, current, targets,
 }: {
-  byMuscle: MuscleSlice[]; previous: PreviousWorkout | null; current: string;
-  targets: MuscleTargets;
+  byMuscle: MuscleSlice[]; previous: PreviousWorkout | null; lastWeek: WeekRow[]; thisWeek: WeekRow[];
+  current: string; targets: MuscleTargets;
 }) {
   const [tab, setTab] = useState<PanelTab>("today");
-  // Endless: with two tabs every swipe, either way, flips to the other one (Vladimir, Nov 2026).
-  const swipe = useSideSwipe(() => { if (previous) setTab((t) => (t === "last" ? "today" : "last")); });
+  const tabs: PanelTab[] = previous ? ["last", "week", "thisWeek", "today"] : ["week", "thisWeek", "today"];
+  const swipe = useSideSwipe((dir) => {
+    // The highlight follows the finger: swipe left → the tab to the left, right →
+    // the tab to the right; endless, wraps round at both ends (Vladimir, Nov 2026).
+    const n = tabs.length;
+    setTab(tabs[(((tabs.indexOf(tab) + dir) % n) + n) % n]);
+  });
 
   const today = new Map(byMuscle.map((m) => [m.muscleGroup, m]));
   const last = new Map((previous?.byMuscle ?? []).map((m) => [m.muscleGroup, m]));
+  const lastWk = new Map(lastWeek.map((m) => [m.muscleGroup, m]));
+  const thisWk = new Map(thisWeek.map((m) => [m.muscleGroup, m]));
   const er = (m: { effectiveReps: number } | undefined) => m?.effectiveReps ?? 0;
-  const order = [...new Set([...today.keys(), ...last.keys()])].sort((a, b) =>
-    er(today.get(b)) - er(today.get(a)) || er(last.get(b)) - er(last.get(a)) || a.localeCompare(b));
-  const shown = tab === "last" ? last : today;
+  const order = [...new Set([...today.keys(), ...last.keys(), ...lastWk.keys(), ...thisWk.keys()])].sort((a, b) =>
+    er(today.get(b)) - er(today.get(a)) || er(last.get(b)) - er(last.get(a)) ||
+    er(thisWk.get(b)) - er(thisWk.get(a)) || er(lastWk.get(b)) - er(lastWk.get(a)) || a.localeCompare(b));
+  const isWeek = tab === "week" || tab === "thisWeek";
 
-  const lastLabel = previous
-    ? new Date(previous.startedAt).toLocaleDateString("en-US", { day: "numeric", month: "short" })
-    : null;
+  const day = (d: Date) => d.toLocaleDateString("en-US", { day: "numeric", month: "short" });
+  const lastLabel = previous ? day(new Date(previous.startedAt)) : null;
+  const monday = new Date();
+  monday.setHours(12, 0, 0, 0);
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7) - (tab === "week" ? 7 : 0));
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  const subtitle = tab === "today" ? "This workout so far"
+    : tab === "last" ? previous?.dayName ?? ""
+    : `${day(monday)} – ${day(sunday)}${tab === "thisWeek" ? " · this workout included" : ""}`;
+
   const tabClass = (on: boolean) =>
-    `flex-1 rounded-md px-2 py-1.5 text-xs font-semibold transition-colors duration-300 ${
+    `flex-1 whitespace-nowrap rounded-md px-1 py-1.5 text-xs font-semibold transition-colors duration-300 ${
       on ? "bg-panel-3 text-ink" : "text-ink-faint"
     }`;
   return (
@@ -464,40 +493,56 @@ function MusclePanel({
       <div className="mb-2.5 flex gap-1 rounded-lg bg-panel-2 p-1" role="tablist">
         <button role="tab" aria-selected={tab === "last"} className={tabClass(tab === "last")}
           onClick={() => setTab("last")} disabled={!previous}>
-          {previous ? `Last · ${lastLabel}` : "No last workout"}
+          {previous ? `Last · ${lastLabel}` : "No last"}
+        </button>
+        <button role="tab" aria-selected={tab === "week"} className={tabClass(tab === "week")}
+          onClick={() => setTab("week")}>
+          Last week
+        </button>
+        <button role="tab" aria-selected={tab === "thisWeek"} className={tabClass(tab === "thisWeek")}
+          onClick={() => setTab("thisWeek")}>
+          This week
         </button>
         <button role="tab" aria-selected={tab === "today"} className={tabClass(tab === "today")}
           onClick={() => setTab("today")}>
           This workout
         </button>
       </div>
-      <p className="mb-2 truncate text-xs text-ink-faint">
-        {tab === "last" && previous ? previous.dayName : "This workout so far"}
-      </p>
+      <p className="mb-2 truncate text-xs text-ink-faint">{subtitle}</p>
       {order.length === 0 ? (
         <p className="text-xs text-ink-faint">No working sets logged yet.</p>
       ) : (
         <ul className="space-y-2.5">
           {order.map((name) => {
-            const m = shown.get(name);
-            const target = sessionErTarget(name, targets);
-            const band = sessionErBand(er(m), target);
+            const w = (tab === "thisWeek" ? thisWk : lastWk).get(name);
+            const s = (tab === "last" ? last : today).get(name);
+            const value = isWeek ? er(w) : er(s);
+            const target = isWeek ? weeklyErTarget(name, targets) : sessionErTarget(name, targets);
+            const band = sessionErBand(value, target);
             return (
               <li key={name}>
-                <div className="flex items-baseline justify-between text-sm">
+                <div className="flex items-baseline justify-between gap-3 text-sm">
                   <span className={name === current ? "font-semibold text-ink" : "text-ink-dim"}>
                     {name}
                   </span>
-                  <span className="tnum text-xs text-ink-faint">
+                  <span className="tnum shrink-0 text-xs text-ink-faint">
                     <span className={`display text-base font-semibold transition-colors duration-500 ${BAND_COLOR[band]}`}>
-                      <RollingNumber value={er(m)} />
+                      <RollingNumber value={value} />
                     </span>
-                    {" · "}<RollingNumber value={m?.scoredSets ?? 0} /> of{" "}
-                    <RollingNumber value={m?.workingSets ?? 0} /> sets rated
+                    {isWeek ? (<>
+                      {" · "}
+                      <span className={`transition-colors duration-500 ${BAND_COLOR[weeklySetBand(w?.hardSets ?? 0)]}`}>
+                        <RollingNumber value={w?.hardSets ?? 0} /> hard
+                      </span>
+                      {" / "}<RollingNumber value={w?.workingSets ?? 0} /> sets · {w?.sessions ?? 0}×
+                    </>) : (<>
+                      {" · "}<RollingNumber value={s?.scoredSets ?? 0} /> of{" "}
+                      <RollingNumber value={s?.workingSets ?? 0} /> sets rated
+                    </>)}
                   </span>
                 </div>
                 <div className="mt-1">
-                  <GlideBar value={er(m)} band={band} target={target} />
+                  <GlideBar value={value} band={band} target={target} />
                 </div>
               </li>
             );
@@ -505,7 +550,9 @@ function MusclePanel({
         </ul>
       )}
       <p className="mt-2.5 text-[11px] text-ink-faint">
-        Shaded: {targetNote(targets, "session")}.
+        {isWeek
+          ? `Shaded: ${targetNote(targets, "weekly")}. Hard sets against ${WEEKLY_SETS_LOW}–${WEEKLY_SETS_HIGH}.`
+          : `Shaded: ${targetNote(targets, "session")}.`}
       </p>
     </div>
   );
