@@ -52,6 +52,7 @@ export default function MorePage() {
           title="Backup & restore"
           detail={<BackupAge />}
         />
+        <MenuRow href="/whats-new" title="What's new" detail="Latest: Nov 18 · every feature, newest first" />
         <MenuRow href="/about" title="About" detail="Your data stays on this phone · license" />
         <MenuRow href="/contact" title="Contact" detail="Questions, bugs, ideas" />
       </nav>

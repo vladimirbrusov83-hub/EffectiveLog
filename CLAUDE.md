@@ -450,6 +450,9 @@ redirects into the open session if there is one, because there is only ever one.
 **What's new** (`components/whats-new.tsx`, Oct 2026, his ask): a card on Today listing new
 features, shown **once**, to people with a finished workout only. For the next batch, change
 `RELEASE` and `ITEMS` there.
+The full list lives on **More → What's new** (`app/whats-new/page.tsx`, Nov 2026, his ask): every
+shipped feature by date, newest first. Add each release at the top of `RELEASES` and update the
+"Latest:" date on its More row (`app/settings/page.tsx`).
 
 The middle home tile is **Sess/time** (`getWeekTime`): time over session count, this week over
 last week (Oct 2026, ported from IronLogWeb). The effective-reps-per-muscle drawer holds a **Last
