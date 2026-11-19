@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   logSet, markExerciseDone, noteExercise, noteLibraryExercise, removeSet,
 } from "@/app/actions";
+import { SwipeRow } from "@/app/history/swipe-row";
 import { RestTimer } from "@/components/rest-timer";
 import { WorkoutClock } from "@/components/workout-clock";
 import { BAND_COLOR, BackLink, Button, GlideBar, inputClass } from "@/components/ui";
@@ -86,6 +87,7 @@ export function ExerciseScreen({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [sheet, setSheet] = useState<SheetTarget | null>(null);
+  const [openSet, setOpenSet] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const [choosingLast, setChoosingLast] = useState(false);
   const [finishing, setFinishing] = useState(false);
@@ -279,7 +281,16 @@ export function ExerciseScreen({
                   {done.map((s, i) => {
                     const score = effectiveReps(s);
                     return (
-                      <li key={s.id}>
+                      <li key={s.id} className="border-b border-line/60 last:border-0">
+                        {/* Swipe left to delete; tap still opens the set. */}
+                        <SwipeRow
+                          id={s.id}
+                          label={`set ${numberAt(i)}`}
+                          open={openSet === s.id}
+                          onOpen={setOpenSet}
+                          onDelete={() => removeSet(sessionId, s.id)}
+                          compact
+                        >
                         <button
                           onClick={(e) => { e.stopPropagation(); setSheet({
                             set: s, fillId: null,
@@ -287,8 +298,8 @@ export function ExerciseScreen({
                             weight: s.weight, reps: s.reps, rir: s.rir, isWarmup: s.isWarmup,
                             restPauseReps: s.restPauseReps,
                           }); }}
-                          className="flex w-full items-baseline gap-1.5 border-b border-line/60 py-1.5
-                                     text-left text-sm last:border-0 active:bg-panel-2"
+                          className="flex w-full items-baseline gap-1.5 py-1.5
+                                     text-left text-sm active:bg-panel-2"
                         >
                           <span className="display w-4 shrink-0 text-xs font-semibold text-ink-faint">
                             {s.isWarmup ? "W" : numberAt(i)}
@@ -309,6 +320,7 @@ export function ExerciseScreen({
                             {score === null ? "–" : score}
                           </span>
                         </button>
+                        </SwipeRow>
                       </li>
                     );
                   })}

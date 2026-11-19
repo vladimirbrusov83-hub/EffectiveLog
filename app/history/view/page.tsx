@@ -3,8 +3,8 @@
 import { removeSession } from "@/app/actions";
 import { useLive } from "@/lib/live";
 import { Loading, NotFound, WithQuery, useId } from "@/components/loading";
-import { getSession, getSettings } from "@/lib/db";
-import { BAND_COLOR, Button, Header, Page, Panel, SectionTitle, Stat } from "@/components/ui";
+import { getPreviousSession, getSession, getSettings } from "@/lib/db";
+import { BAND_COLOR, Button, Header, Page, Panel, SectionTitle } from "@/components/ui";
 import {
   effectiveReps, effectiveRepsByMuscle, effectiveRepsCoverage, totalEffectiveReps,
 } from "@/lib/effective-reps";
@@ -18,11 +18,18 @@ export default function SessionPage() {
 function Inner() {
   const id = useId("s");
   const data = useLive(
-    async () => Promise.all([id ? getSession(id) : null, getSettings()]),
+    async () => {
+      const [session, settings] = await Promise.all([id ? getSession(id) : null, getSettings()]);
+      // The same program day's previous run — for a weekly split, last week's.
+      // Freestyle or a first run gets no comparison rather than a mismatched one.
+      const before = session?.dayId ? await getPreviousSession(session) : null;
+      const prev = before && before.dayId === session?.dayId ? before : null;
+      return [session, settings, prev] as const;
+    },
     [id],
   );
   if (!data) return <Loading />;
-  const [session, settings] = data;
+  const [session, settings, prev] = data;
   if (!session) return <NotFound what="That workout" />;
 
   const sets = session.exercises.flatMap((e) => e.sets);
@@ -30,6 +37,9 @@ function Inner() {
   const byMuscle = effectiveRepsByMuscle(session.exercises);
   const peak = Math.max(1, ...byMuscle.map((m) => m.effectiveReps));
   const unit = settings.weightUnit;
+  const prevLabel = prev ? compareLabel(session.startedAt, prev.startedAt) : "";
+  const er = totalEffectiveReps(sets);
+  const volume = Math.round(sessionVolume(session));
 
   return (
     <Page>
@@ -43,16 +53,30 @@ function Inner() {
       />
 
       <section className="rise rise-1 mb-5 grid grid-cols-2 gap-2">
-        <Stat
+        <SummaryBox
           label="Effective reps"
-          value={totalEffectiveReps(sets)}
+          now={er}
           hint={`${coverage.scored} of ${coverage.working} sets rated`}
-          accent
+          prevLabel={prevLabel}
+          prev={prev ? totalEffectiveReps(prev.exercises.flatMap((e) => e.sets)) : null}
           big
         />
         <div className="grid gap-2">
-          <Stat label="Volume" value={Math.round(sessionVolume(session)).toLocaleString("en-US")} hint={unit} />
-          <Stat label="Duration" value={formatDuration(session.durationSeconds)} />
+          <SummaryBox
+            label="Volume"
+            now={volume}
+            unit={unit}
+            prevLabel={prevLabel}
+            prev={prev ? Math.round(sessionVolume(prev)) : null}
+            format={(n) => n.toLocaleString("en-US")}
+          />
+          <SummaryBox
+            label="Duration"
+            now={session.durationSeconds}
+            prevLabel={prevLabel}
+            prev={prev && prev.durationSeconds > 0 ? prev.durationSeconds : null}
+            format={formatDuration}
+          />
         </div>
       </section>
 
@@ -156,5 +180,50 @@ function Inner() {
         <Button variant="danger" className="w-full">Delete this session</Button>
       </form>
     </Page>
+  );
+}
+
+/** "Last week" when the previous run of this day was 5–9 days earlier,
+ *  otherwise its date — so the label never claims a week that wasn't. */
+function compareLabel(now: string, then: string): string {
+  const days = Math.round((new Date(now).getTime() - new Date(then).getTime()) / 86_400_000);
+  if (days >= 5 && days <= 9) return "Last week";
+  return new Date(then).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+/** A summary stat: this workout's figure in orange, and under it the
+ *  previous run's in white with the change since. */
+function SummaryBox({
+  label, now, unit, hint, prevLabel, prev, format = String, big = false,
+}: {
+  label: string; now: number; unit?: string; hint?: string;
+  prevLabel: string; prev: number | null;
+  format?: (n: number) => string; big?: boolean;
+}) {
+  const diff = prev === null ? 0 : now - prev;
+  return (
+    <div className="flex flex-col rounded-2xl border border-line bg-panel px-3.5 py-3">
+      <div className="eyebrow">{label}</div>
+      <div className={`display tnum mt-1 font-semibold text-accent ${big ? "text-6xl" : "text-3xl"}`}>
+        {format(now)}
+        {unit && <span className="ml-1 text-sm font-medium text-ink-faint">{unit}</span>}
+      </div>
+      {hint && <div className="mt-1 text-[11px] leading-tight text-ink-faint">{hint}</div>}
+      {prev !== null && (
+        <div className={big ? "mt-auto pt-4" : "mt-2"}>
+          <div className="text-[11px] leading-tight text-ink-faint">{prevLabel}</div>
+          <div className="tnum flex items-baseline gap-2">
+            <span className={`display font-semibold text-ink ${big ? "text-5xl" : "text-2xl"}`}>
+              {format(prev)}
+            </span>
+            {diff !== 0 && (
+              <span className={`text-ink-dim ${big ? "text-sm" : "text-xs"}`}>
+                {diff > 0 ? "▲" : "▼"} {format(Math.abs(diff))}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
