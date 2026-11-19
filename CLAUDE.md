@@ -447,8 +447,8 @@ is a list you scan to pick from, and the whole row is the start button.
 Tapping a day on the home card still starts it directly and skips that screen. `/start`
 redirects into the open session if there is one, because there is only ever one.
 
-**What's new** (`components/whats-new.tsx`, Oct 2026, his ask): a card on Today listing new
-features, shown **once**, to people with a finished workout only. For the next batch, change
+**What's new** (`components/whats-new.tsx`, Oct 2026, his ask): a pop-up over Today (a card
+until Nov 2026) listing new features, with a button to More → What's new, shown **once**, to people with a finished workout only. For the next batch, change
 `RELEASE` and `ITEMS` there.
 The full list lives on **More → What's new** (`app/whats-new/page.tsx`, Nov 2026, his ask): every
 shipped feature by date, newest first. Add each release at the top of `RELEASES` and update the

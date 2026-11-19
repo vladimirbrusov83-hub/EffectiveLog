@@ -1,18 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { getFinishedSessions } from "@/lib/db";
 
 /** Change this and ITEMS for the next batch of features; the old value then no
  *  longer matches, so the card shows once more with the new list. */
-const RELEASE = "2026-11";
+const RELEASE = "2026-11-18";
 const STORE_KEY = "effectivelog.whatsNew";
 
 const ITEMS = [
-  "Today: a new box shows your training time and sessions, this week and last.",
-  "Today: swipe the effective reps per muscle box to see last week.",
-  "Stats: By week has Intensity, your sets per minute.",
-  "Stats: Days & time trained now counts sessions too.",
+  "New menu: More → What's new lists every feature as it ships, newest first.",
+  "Finished workout: last week's effective reps, volume and duration under today's.",
+  "Gym screen: swipe a set left to delete it.",
 ];
 
 /**
@@ -42,23 +42,40 @@ export function WhatsNew() {
   }, []);
 
   if (!show) return null;
+  // A pop-up over Today (Nov 2026, his ask), not an inline card.
   return (
-    <section
+    <div
+      role="dialog"
+      aria-modal="true"
       aria-label="New in Effective Log"
-      className="rise mb-4 rounded-2xl border border-accent/40 bg-panel px-4 pb-2 pt-3"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4"
+      onClick={() => setShow(false)}
     >
-      <h2 className="eyebrow text-accent">New in Effective Log</h2>
-      <ul className="mt-2 list-disc space-y-1 pl-4 text-sm leading-snug text-ink-dim">
-        {ITEMS.map((item) => <li key={item}>{item}</li>)}
-      </ul>
-      <div className="mt-1 flex justify-end">
-        <button
-          onClick={() => setShow(false)}
-          className="min-h-11 px-2 text-sm font-semibold text-accent"
-        >
-          Got it
-        </button>
-      </div>
-    </section>
+      <section
+        onClick={(e) => e.stopPropagation()}
+        className="rise w-full max-w-sm rounded-2xl border border-accent/40 bg-panel px-4 pb-3 pt-4"
+      >
+        <h2 className="eyebrow text-accent">New in Effective Log</h2>
+        <ul className="mt-2 list-disc space-y-1.5 pl-4 text-sm leading-snug text-ink-dim marker:text-accent">
+          {ITEMS.map((item) => <li key={item}>{item}</li>)}
+        </ul>
+        <div className="mt-4 flex gap-2">
+          <button
+            onClick={() => setShow(false)}
+            className="min-h-11 flex-1 rounded-xl border border-line-2 bg-panel-2 px-3 text-sm font-semibold text-ink"
+          >
+            Got it
+          </button>
+          <Link
+            href="/whats-new"
+            onClick={() => setShow(false)}
+            className="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-accent px-3
+                       text-sm font-semibold text-black"
+          >
+            See what&apos;s new
+          </Link>
+        </div>
+      </section>
+    </div>
   );
 }
