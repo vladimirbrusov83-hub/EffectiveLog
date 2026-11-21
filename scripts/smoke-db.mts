@@ -111,3 +111,19 @@ const s2full = (await db.getSession(s2))!;
 await db.deleteSet(s2full.exercises[0].sets[0].id);
 await db.deleteSession(s2);
 console.log("ok", l2.length === 36);
+
+// Resume: reopen the first workout, finish again — duration banked, PRs not doubled.
+const before = (await db.getSession(sid))!;
+const prBefore = (await db.getPersonalRecords()).length;
+console.log("resume blocked by none", await db.resumeSession(sid));
+const reopened = (await db.getSession(sid))!;
+console.log("resume open", reopened.finishedAt === null, "clock banked",
+  Date.now() - new Date(reopened.clockStartedAt).getTime() >= before.durationSeconds * 1000);
+const other = await db.startSession(null);
+console.log("start while resumed returns it", other === sid);
+await db.finishSession(sid);
+const after = (await db.getSession(sid))!;
+console.log("resume finished", after.finishedAt !== null,
+  "duration kept", after.durationSeconds >= before.durationSeconds,
+  "PRs not doubled", (await db.getPersonalRecords()).length === prBefore,
+  "date kept", after.startedAt === before.startedAt);

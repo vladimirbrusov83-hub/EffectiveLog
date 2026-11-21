@@ -499,3 +499,12 @@ but Vladimir did not ask for push) and `.ironlog` export/import.
 
 The iOS app is still at `~/Documents/IronLog/IronLog/` with uncommitted work in it.
 Vladimir asked for it to be left alone — do not commit or push that repo.
+
+## Resuming a finished workout (Nov 21 2026, ported from IronLogWeb)
+
+History → a workout → **Resume workout**. `resumeSession` sets `finished_at = NULL` and
+`sessions.resumed_at = now()` (added column, `SCHEMA_VERSION` 4); the date stays. Disabled
+while another workout is open. Finishing again adds `now() − resumed_at` to the banked
+`duration_seconds`; the gym clock reads `session.clockStartedAt`. `recordPersonalRecords`
+deletes the session's own PR rows first so a second finish doesn't double them. Covered at
+the end of `npm run smoke`. In What's new (page only; the pop-up was not bumped).

@@ -33,6 +33,12 @@ export async function finishWorkout(sessionId: string) {
   go(routes.history(sessionId));
 }
 
+export async function resumeWorkout(sessionId: string) {
+  const ok = await db.resumeSession(sessionId);
+  refresh();
+  if (ok) go(routes.session(sessionId));
+}
+
 export async function discardWorkout(sessionId: string) {
   await db.deleteSession(sessionId);
   refresh();

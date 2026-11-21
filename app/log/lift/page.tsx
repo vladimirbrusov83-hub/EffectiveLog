@@ -69,7 +69,7 @@ function Inner() {
       key={log.id}
       sessionId={session.id}
       dayName={session.dayName}
-      startedAt={session.startedAt}
+      startedAt={session.clockStartedAt}
       log={log}
       index={index}
       total={session.exercises.length}

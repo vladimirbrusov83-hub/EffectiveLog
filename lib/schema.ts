@@ -121,6 +121,10 @@ CREATE TABLE IF NOT EXISTS sessions (
   notes            text NOT NULL DEFAULT ''
 );
 
+-- Set when a finished workout is reopened from History; finishing again adds
+-- the time since then to duration_seconds and clears it.
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS resumed_at timestamptz;
+
 CREATE INDEX IF NOT EXISTS sessions_started_idx ON sessions (started_at DESC);
 
 -- At most one unfinished session. Starting a workout while another is open is
@@ -217,7 +221,7 @@ CREATE TABLE IF NOT EXISTS meta (
 `;
 
 /** Bumped whenever SCHEMA gains something; stored in meta for the backup file. */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export async function applySchema(db: PGlite): Promise<void> {
   await db.exec(SCHEMA);

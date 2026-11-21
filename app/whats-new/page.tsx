@@ -7,6 +7,12 @@ import { Header, Page, Panel } from "@/components/ui";
  */
 const RELEASES: { date: string; items: string[] }[] = [
   {
+    date: "Nov 21, 2026",
+    items: [
+      "Resume a finished workout: open it from History and tap Resume workout to add exercises or more sets. It keeps its date, and the clock carries on from the time you already had.",
+    ],
+  },
+  {
     date: "Nov 18, 2026",
     items: [
       "Finished workout: Effective reps, Volume and Duration show last week's numbers under today's, with the change. Last week is the last time you did the same program day.",

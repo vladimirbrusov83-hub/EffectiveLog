@@ -1,9 +1,9 @@
 "use client";
 
-import { removeSession } from "@/app/actions";
+import { removeSession, resumeWorkout } from "@/app/actions";
 import { useLive } from "@/lib/live";
 import { Loading, NotFound, WithQuery, useId } from "@/components/loading";
-import { getPreviousSession, getSession, getSettings } from "@/lib/db";
+import { getActiveSession, getPreviousSession, getSession, getSettings } from "@/lib/db";
 import { BAND_COLOR, Button, Header, Page, Panel, SectionTitle } from "@/components/ui";
 import {
   effectiveReps, effectiveRepsByMuscle, effectiveRepsCoverage, totalEffectiveReps,
@@ -19,17 +19,21 @@ function Inner() {
   const id = useId("s");
   const data = useLive(
     async () => {
-      const [session, settings] = await Promise.all([id ? getSession(id) : null, getSettings()]);
+      const [session, settings, active] = await Promise.all([
+        id ? getSession(id) : null, getSettings(), getActiveSession(),
+      ]);
       // The same program day's previous run — for a weekly split, last week's.
       // Freestyle or a first run gets no comparison rather than a mismatched one.
       const before = session?.dayId ? await getPreviousSession(session) : null;
       const prev = before && before.dayId === session?.dayId ? before : null;
-      return [session, settings, prev] as const;
+      return [session, settings, prev, active] as const;
     },
     [id],
   );
   if (!data) return <Loading />;
-  const [session, settings, prev] = data;
+  const [session, settings, prev, active] = data;
+  // Another workout is open; this one can't reopen until that one ends.
+  const blocked = !!active && active.id !== session?.id;
   if (!session) return <NotFound what="That workout" />;
 
   const sets = session.exercises.flatMap((e) => e.sets);
@@ -176,7 +180,16 @@ function Inner() {
         </Panel>
       )}
 
-      <form action={removeSession.bind(null, session.id)} className="mt-6">
+      <form action={resumeWorkout.bind(null, session.id)} className="mt-6">
+        <Button variant="primary" className="w-full" disabled={blocked}>Resume workout</Button>
+        <p className="mt-1.5 text-center text-[11px] text-ink-faint">
+          {blocked
+            ? "Finish or discard the open workout first."
+            : "Reopens it to add lifts or sets. Its date and time so far are kept."}
+        </p>
+      </form>
+
+      <form action={removeSession.bind(null, session.id)} className="mt-3">
         <Button variant="danger" className="w-full">Delete this session</Button>
       </form>
     </Page>
