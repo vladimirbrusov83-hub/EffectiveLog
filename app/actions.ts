@@ -102,6 +102,12 @@ export async function noteLibraryExercise(
   refresh();
 }
 
+/** The ½ sheet on the gym screen. Carries to the library, programs and history. */
+export async function setLiftSecondary(logId: string, muscles: string[], primary: string) {
+  await db.setSecondaryForLog(logId, cleanSecondaries(muscles, primary));
+  refresh();
+}
+
 export async function noteSession(sessionId: string, notes: string) {
   await db.saveSessionNotes(sessionId, notes.slice(0, 4000));
   refresh();

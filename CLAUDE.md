@@ -190,6 +190,11 @@ to program rows and history, so editing helpers re-counts the past.
 - UI: `components/secondary-muscles.tsx` chips in library New + Edit and the picker's New
   exercise dialog. The main muscle is never offered and is dropped from helpers when
   picked. The day editor does not edit helpers; it carries them through.
+- **Changeable mid-workout** (Dec 2026, his ask, ported from IronLogWeb cc7dc44): the
+  `+ ½ muscle` pill under the lift name on the gym screen opens a sheet with the same chips;
+  each tap saves via `setLiftSecondary` → `db.setSecondaryForLog`, which writes the library
+  row and every program row and logged lift of that lift (by library id or name), so history
+  re-counts. Unlike IronLogWeb it stays **multi-select** here (several helpers allowed).
 
 Changing a lift's group in the exercise library (`updateExercise`) carries it to
 `planned_exercises` and `exercise_logs` as well, matched by `exercise_id` or the old name,

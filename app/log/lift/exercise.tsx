@@ -4,8 +4,9 @@ import { routes } from "@/lib/routes";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  logSet, markExerciseDone, noteExercise, noteLibraryExercise, removeSet,
+  logSet, markExerciseDone, noteExercise, noteLibraryExercise, removeSet, setLiftSecondary,
 } from "@/app/actions";
+import { SecondaryMuscles } from "@/components/secondary-muscles";
 import { SwipeRow } from "@/app/history/swipe-row";
 import { RestTimer } from "@/components/rest-timer";
 import { WorkoutClock } from "@/components/workout-clock";
@@ -90,6 +91,10 @@ export function ExerciseScreen({
   const [openSet, setOpenSet] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const [choosingLast, setChoosingLast] = useState(false);
+  const [helping, setHelping] = useState(false);
+  // The sheet edits a local copy so each tap shows at once; every tap is saved.
+  const [helpers, setHelpers] = useState<string[]>(log.secondaryMuscles);
+  useEffect(() => { setHelpers(log.secondaryMuscles); }, [log.id, log.secondaryMuscles]);
   const [finishing, setFinishing] = useState(false);
   const [restKey, setRestKey] = useState(0);
   const unit = settings.weightUnit;
@@ -149,6 +154,19 @@ export function ExerciseScreen({
                 {planned > 0 && ` · ${working}/${planned} planned`}
                 {volume > 0 && ` · ${Math.round(volume).toLocaleString("en-US")} ${unit}`}
               </p>
+              {/* "Also works ½", changeable mid-workout. Saved to the lift
+                  everywhere, so past workouts re-count too. */}
+              <button
+                type="button"
+                onClick={() => setHelping(true)}
+                className={`mt-1.5 inline-flex h-7 max-w-full items-center gap-1 truncate rounded-full border px-2.5 text-xs ${
+                  helpers.length > 0
+                    ? "border-accent/60 bg-accent-soft text-accent"
+                    : "border-dashed border-line-2 text-ink-faint"
+                }`}
+              >
+                {helpers.length > 0 ? `+ ½ ${helpers.join(", ")}` : "+ ½ muscle"}
+              </button>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <div className="text-right">
@@ -396,6 +414,41 @@ export function ExerciseScreen({
           <RestTimer defaultSeconds={settings.defaultRestSeconds} autoStartKey={restKey} />
         </div>
       </div>
+
+      {helping && (
+        <div
+          className="fixed inset-0 z-50 flex flex-col bg-black/70 px-4 backdrop-blur-sm"
+          style={{ paddingTop: "calc(1rem + env(safe-area-inset-top, 0px))" }}
+          onClick={() => setHelping(false)}
+        >
+          <div
+            className="mx-auto w-full max-w-2xl rounded-2xl border border-line-2 bg-panel p-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="eyebrow text-accent">{log.name}</p>
+              <button
+                onClick={() => setHelping(false)}
+                className="display h-11 rounded-lg px-3 text-base font-semibold text-accent"
+              >
+                Done
+              </button>
+            </div>
+            <SecondaryMuscles
+              primary={log.muscleGroup}
+              value={helpers}
+              onChange={(next) => {
+                setHelpers(next);
+                run(() => { void setLiftSecondary(log.id, next, log.muscleGroup); });
+              }}
+            />
+            <p className="mt-2 text-[11px] leading-snug text-ink-faint">
+              Each set counts in full for {log.muscleGroup} and as half a set for each muscle
+              picked here. Saved to the lift, so past workouts re-count. Tap one again to clear it.
+            </p>
+          </div>
+        </div>
+      )}
 
       {choosingLast && (
         <LastChooser

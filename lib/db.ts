@@ -121,6 +121,38 @@ export async function addExercise(
   return rows[0]?.id ?? null;
 }
 
+/**
+ * The gym screen's ½ sheet: sets the "Also works ½" muscles of the lift behind
+ * one logged lift, everywhere it appears — the library row (when there is one),
+ * every program row and every logged lift of it, matched like `updateExercise`
+ * by library id or name. So history re-counts, which is the point. Each row
+ * drops a helper equal to its own main muscle. Ported from IronLogWeb (Dec 2026).
+ */
+export async function setSecondaryForLog(logId: string, secondaryMuscles: string[]): Promise<void> {
+  const [log] = (await sql`
+    SELECT el.name,
+           coalesce(el.exercise_id,
+                    (SELECT id FROM exercises WHERE lower(name) = lower(el.name))) AS lib_id
+      FROM exercise_logs el WHERE el.id = ${logId}`) as { name: string; lib_id: string | null }[];
+  if (!log) return;
+  await sql.transaction([
+    sql`UPDATE exercises
+           SET secondary_muscles = ARRAY(SELECT x FROM unnest(${secondaryMuscles}::text[]) AS x
+                                          WHERE x <> muscle_group)
+         WHERE id = ${log.lib_id}::uuid`,
+    sql`UPDATE planned_exercises
+           SET secondary_muscles = ARRAY(SELECT x FROM unnest(${secondaryMuscles}::text[]) AS x
+                                          WHERE x <> muscle_group)
+         WHERE (${log.lib_id}::uuid IS NOT NULL AND exercise_id = ${log.lib_id}::uuid)
+            OR lower(name) = lower(${log.name})`,
+    sql`UPDATE exercise_logs
+           SET secondary_muscles = ARRAY(SELECT x FROM unnest(${secondaryMuscles}::text[]) AS x
+                                          WHERE x <> muscle_group)
+         WHERE (${log.lib_id}::uuid IS NOT NULL AND exercise_id = ${log.lib_id}::uuid)
+            OR lower(name) = lower(${log.name})`,
+  ]);
+}
+
 export async function updateExercise(
   id: string, name: string, muscleGroup: string, isCompound: boolean, notes: string,
   secondaryMuscles: string[] = [],
