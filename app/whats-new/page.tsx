@@ -7,6 +7,13 @@ import { Header, Page, Panel } from "@/components/ui";
  */
 const RELEASES: { date: string; items: string[] }[] = [
   {
+    date: "Dec 12, 2026",
+    items: [
+      "Rest timer: the time you tap now sticks. Every set after it starts the timer on that time until you tap another one.",
+      "Gym screen: a + ½ muscle button under the lift name sets the muscles it also works, right in the middle of a workout. Each set counts as half a set for them, and past workouts count it too.",
+    ],
+  },
+  {
     date: "Nov 21, 2026",
     items: [
       "Resume a finished workout: open it from History and tap Resume workout to add exercises or more sets. It keeps its date, and the clock carries on from the time you already had.",

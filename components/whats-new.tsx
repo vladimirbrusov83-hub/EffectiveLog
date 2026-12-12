@@ -6,13 +6,13 @@ import { getFinishedSessions } from "@/lib/db";
 
 /** Change this and ITEMS for the next batch of features; the old value then no
  *  longer matches, so the card shows once more with the new list. */
-const RELEASE = "2026-11-18";
+const RELEASE = "2026-12-12";
 const STORE_KEY = "effectivelog.whatsNew";
 
 const ITEMS = [
-  "New menu: More → What's new lists every feature as it ships, newest first.",
-  "Finished workout: last week's effective reps, volume and duration under today's.",
-  "Gym screen: swipe a set left to delete it.",
+  "Rest timer: the time you tap now sticks until you tap another one.",
+  "Gym screen: + ½ muscle under the lift name sets what else it works, mid-workout.",
+  "History: open a finished workout and tap Resume workout to add more.",
 ];
 
 /**
