@@ -485,6 +485,9 @@ default, each with the headline on its summary row so the page reads without ope
   moment you walked from a lift back to the session list — which is exactly when you
   look. It is read in an effect, never during render, so the server and the first client
   paint agree; an already-expired rest is dropped rather than restored as "Go".
+- The rest length sticks (Dec 2026, his ask, same as IronLogWeb 8f79a42): tapping a preset
+  stores it in `effectivelog.rest.pick`, and the auto-start after a logged set uses it until
+  another preset is tapped. The settings default only applies before any preset is tapped.
 - `saveProgram` deletes and reinserts a program's days. Safe because sessions reference
   `day_id` with ON DELETE SET NULL and keep their own `day_name` snapshot.
 - Session duration is computed from `started_at` in SQL, not from a number the browser
