@@ -127,3 +127,34 @@ console.log("resume finished", after.finishedAt !== null,
   "duration kept", after.durationSeconds >= before.durationSeconds,
   "PRs not doubled", (await db.getPersonalRecords()).length === prBefore,
   "date kept", after.startedAt === before.startedAt);
+
+// Resume puts the day's untouched lifts back, in day order, added lifts last.
+{
+  const must = (ok: boolean, what: string) => { if (!ok) throw new Error(what); console.log("ok", what); };
+  const names = async (id: string) => (await db.getSession(id))!.exercises.map((e) => e.name);
+  const planned = (await db.getProgramDay(day.id))!.day.exercises;
+  const id = await db.startSession(day.id);
+  const tick = (setId: string) => db.updateSet(setId, { weight: 20, reps: 10, rir: 2, isCompleted: true });
+  await tick((await db.getSession(id))!.exercises[1].sets[0].id);
+  await db.addExerciseToSession(id, null, "ZZ extra", "Other");
+  await tick((await db.getSession(id))!.exercises.at(-1)!.sets[0].id);
+  await db.finishSession(id);
+  const swept = [planned[1].name, "ZZ extra"].join();
+  must((await names(id)).join() === swept, "finish sweeps untouched lifts");
+  await db.resumeSession(id);
+  const full = (await db.getSession(id))!.exercises;
+  must(full.map((e) => e.name).join() === [...planned.map((p) => p.name), "ZZ extra"].join(), "resume shows the whole day in order");
+  must(full[1].sets.length === 1 && full[1].sets[0].isCompleted, "logged sets kept");
+  must(full[0].sets.length === planned[0].plannedSets && full[0].sets.every((x) => !x.isCompleted), "restored lift has its empty sets");
+  await db.finishSession(id);
+  must((await names(id)).join() === swept, "second finish sweeps again");
+  await db.deleteSession(id);
+
+  const free = await db.startSession(null);
+  await db.addExerciseToSession(free, null, "ZZ free", "Other");
+  await tick((await db.getSession(free))!.exercises[0].sets[0].id);
+  await db.finishSession(free);
+  await db.resumeSession(free);
+  must((await names(free)).join() === "ZZ free", "freestyle resumes as it was");
+  await db.deleteSession(free);
+}

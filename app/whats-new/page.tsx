@@ -7,6 +7,12 @@ import { Header, Page, Panel } from "@/components/ui";
  */
 const RELEASES: { date: string; items: string[] }[] = [
   {
+    date: "Dec 24, 2026",
+    items: [
+      "Resume workout: the whole day comes back, not only the lifts you did. Do half in the morning, finish, and resume in the evening with the rest of the plan waiting.",
+    ],
+  },
+  {
     date: "Dec 12, 2026",
     items: [
       "Rest timer: the time you tap now sticks. Every set after it starts the timer on that time until you tap another one.",

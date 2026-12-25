@@ -516,3 +516,8 @@ while another workout is open. Finishing again adds `now() − resumed_at` to th
 `duration_seconds`; the gym clock reads `session.clockStartedAt`. `recordPersonalRecords`
 deletes the session's own PR rows first so a second finish doesn't double them. Covered at
 the end of `npm run smoke`. In What's new (page only; the pop-up was not bumped).
+Finish sweeps lifts with nothing logged, so resume lays the program day's missing lifts out
+again (`restorePlannedLifts`, Dec 24 2026, from IronLogWeb). Day order first, lifts added
+mid-workout after; it reads the day's **current** plan, so a lift swiped away before
+finishing returns too. Untouched ones are swept at the next finish. Freestyle sessions and
+deleted days have no plan and resume as they were.

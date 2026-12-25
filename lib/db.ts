@@ -681,6 +681,26 @@ export async function getFinishedSessions(limit = 50): Promise<Session[]> {
   return hydrateSessions(rows);
 }
 
+/** One planned lift copied into a session, its planned sets laid out empty. */
+function plannedLiftInserts(
+  sessionId: string, planned: ProgramDay["exercises"][number], position: number,
+) {
+  const logId = crypto.randomUUID();
+  const statements = [sql`
+    INSERT INTO exercise_logs
+      (id, session_id, exercise_id, name, muscle_group, secondary_muscles, position,
+       planned_sets, planned_reps)
+    VALUES (${logId}, ${sessionId}, ${planned.exerciseId}::uuid, ${planned.name},
+            ${planned.muscleGroup}, ${planned.secondaryMuscles}::text[], ${position},
+            ${planned.plannedSets}, ${planned.plannedReps})`];
+  for (let n = 1; n <= Math.max(1, planned.plannedSets); n++) {
+    statements.push(sql`
+      INSERT INTO set_logs (exercise_log_id, set_number, reps)
+      VALUES (${logId}, ${n}, ${planned.plannedReps})`);
+  }
+  return statements;
+}
+
 /**
  * Starts a workout, optionally from a program day — in which case every planned
  * exercise is copied in with its planned sets already laid out as empty rows,
@@ -707,22 +727,8 @@ export async function startSession(dayId: string | null): Promise<string> {
             ${source ? dayId : null}::uuid)`;
 
   if (source) {
-    const statements = [];
-    for (const [i, planned] of source.day.exercises.entries()) {
-      const logId = crypto.randomUUID();
-      statements.push(sql`
-        INSERT INTO exercise_logs
-          (id, session_id, exercise_id, name, muscle_group, secondary_muscles, position,
-           planned_sets, planned_reps)
-        VALUES (${logId}, ${sessionId}, ${planned.exerciseId}::uuid, ${planned.name},
-                ${planned.muscleGroup}, ${planned.secondaryMuscles}::text[], ${i}, ${planned.plannedSets},
-                ${planned.plannedReps})`);
-      for (let n = 1; n <= Math.max(1, planned.plannedSets); n++) {
-        statements.push(sql`
-          INSERT INTO set_logs (exercise_log_id, set_number, reps)
-          VALUES (${logId}, ${n}, ${planned.plannedReps})`);
-      }
-    }
+    const statements = source.day.exercises.flatMap((planned, i) =>
+      plannedLiftInserts(sessionId, planned, i));
     if (statements.length > 0) await sql.transaction(statements);
   }
   return sessionId;
@@ -855,6 +861,9 @@ export async function finishSession(sessionId: string): Promise<PersonalRecord[]
  * Reopens a finished workout from History so lifts or sets can be added. It
  * keeps its date, sets and duration; finishing again re-sweeps and re-scores
  * records. Returns false when another workout is open — there is only ever one.
+ *
+ * Finishing swept out the lifts with nothing logged, so the program day's other
+ * lifts are laid out again. Untouched, they are swept again at the next finish.
  */
 export async function resumeSession(sessionId: string): Promise<boolean> {
   const open = (await sql`
@@ -863,8 +872,37 @@ export async function resumeSession(sessionId: string): Promise<boolean> {
   const rows = (await sql`
     UPDATE sessions SET finished_at = NULL, resumed_at = now()
      WHERE id = ${sessionId} AND finished_at IS NOT NULL
-     RETURNING id`) as { id: string }[];
-  return rows.length > 0;
+     RETURNING day_id`) as { day_id: string | null }[];
+  if (rows.length === 0) return false;
+  if (rows[0].day_id) await restorePlannedLifts(sessionId, rows[0].day_id);
+  return true;
+}
+
+/** Puts back the day's planned lifts the session no longer has, in the day's
+ *  order, with lifts added mid-workout after them. Logged sets are untouched. */
+async function restorePlannedLifts(sessionId: string, dayId: string): Promise<void> {
+  const source = await getProgramDay(dayId);
+  if (!source) return;
+  const extras = (await sql`
+    SELECT id, exercise_id, name FROM exercise_logs
+     WHERE session_id = ${sessionId} ORDER BY position`) as
+    { id: string; exercise_id: string | null; name: string }[];
+
+  const statements = [];
+  let position = 0;
+  const place = (logId: string) => sql`
+    UPDATE exercise_logs SET position = ${position++} WHERE id = ${logId}`;
+  for (const planned of source.day.exercises) {
+    // Each logged lift answers for one planned row, so a day that plans the
+    // same lift twice gets its second one back.
+    const at = extras.findIndex((l) =>
+      (l.exercise_id !== null && l.exercise_id === planned.exerciseId)
+      || l.name.toLowerCase() === planned.name.toLowerCase());
+    if (at >= 0) statements.push(place(extras.splice(at, 1)[0].id));
+    else statements.push(...plannedLiftInserts(sessionId, planned, position++));
+  }
+  for (const log of extras) statements.push(place(log.id));
+  if (statements.length > 0) await sql.transaction(statements);
 }
 
 /* ---------------------------------------------------------------- records */
